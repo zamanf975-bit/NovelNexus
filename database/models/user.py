@@ -34,10 +34,24 @@ class User(Base):
         nullable=False
     )
 
+    # Google Sign-In identity. Stable Google "sub" claim; never a password.
+    google_sub: Mapped[str | None] = mapped_column(
+        String(255),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+
+    # Which authentication method created/owns this account.
+    auth_provider: Mapped[str] = mapped_column(
+        String(20),
+        default="password",
+        nullable=False,
+    )
+
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
-        server_default="1",
         nullable=False
     )
 
@@ -52,4 +66,9 @@ class User(Base):
         back_populates="user",
         uselist=False,
         cascade="all, delete-orphan"
+    )
+
+    library_entries: Mapped[list["UserLibraryEntry"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )

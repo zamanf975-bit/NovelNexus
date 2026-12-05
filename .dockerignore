@@ -1,0 +1,34 @@
+# Keep the build context small and ensure secrets/local data never enter the image.
+.git
+.gitignore
+.venv
+.venv-ai
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Local secrets and environment (compose substitutes host .env at runtime only).
+.env
+.env.*
+!.env.example
+
+# Runtime/local data that must not be baked into the image.
+chroma_data
+models/fastembed
+logs
+*.db
+*.sqlite
+*.sqlite3
+
+# Editors and non-runtime docs/tests.
+.idea
+.vscode
+docs
+tests

@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.database import Base
@@ -32,6 +32,11 @@ class UserProfile(Base):
         nullable=False
     )
 
+    reading_preferences: Mapped[dict | None] = mapped_column(
+        JSON,
+        nullable=True,
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
         server_default=func.now(),
@@ -49,3 +54,13 @@ class UserProfile(Base):
     user: Mapped["User"] = relationship(
         back_populates="profile"
     )
+
+    genre_preferences: Mapped[list["UserPreferredGenre"]] = relationship(
+        back_populates="profile",
+        cascade="all, delete-orphan",
+        order_by="UserPreferredGenre.genre_id",
+    )
+
+    @property
+    def preferred_genres(self) -> list[str]:
+        return [preference.genre.name for preference in self.genre_preferences]

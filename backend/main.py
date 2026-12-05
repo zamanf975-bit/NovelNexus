@@ -1,17 +1,44 @@
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+import logging
 
 from backend.core.config import settings
 from backend.core.database import engine
+from backend.core.http_logging import install_request_logging
+from backend.core.logging_config import configure_logging, get_logger
+from backend.core.rate_limit import add_rate_limit_headers
 
-# Initialize FastAPI application
+from backend.api.auth import router as auth_router
+from backend.api.profile import router as profile_router
+from backend.api.books import router as books_router
+from backend.api.library import router as library_router
+from backend.api.recommendations import router as recommendations_router
+
+configure_logging()
+logger = get_logger("novelnexus.backend")
+
 app = FastAPI(
     title=settings.app_name,
     description="AI-powered personalized novel discovery platform.",
     version="0.1.0",
 )
+install_request_logging(app)
+
+# Add rate limit headers to responses
+@app.middleware("http")
+async def rate_limit_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    add_rate_limit_headers(response, request)
+    return response
+
+# Register API routers
+app.include_router(auth_router)
+app.include_router(profile_router)
+app.include_router(books_router)
+app.include_router(library_router)
+app.include_router(recommendations_router)
 
 
 @app.get("/")
@@ -42,6 +69,7 @@ def database_health():
         }
 
     except SQLAlchemyError:
+        logger.exception("Database operation failed operation=health_check")
         raise HTTPException(
             status_code=503,
             detail="Database connection unavailable",

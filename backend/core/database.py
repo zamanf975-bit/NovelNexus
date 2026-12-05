@@ -22,6 +22,7 @@ engine = create_engine(
     database_url,
     pool_pre_ping=True,
     echo=settings.debug,
+    hide_parameters=True,
 )
 
 # Create database sessions
@@ -42,4 +43,12 @@ def test_connection():
     with engine.connect() as connection:
         result = connection.execute(text("SELECT 1"))
         return result.scalar()
+
+def get_db():
+    db = SessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()
 

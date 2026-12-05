@@ -7,10 +7,24 @@ build/
 
 # Virtual environment
 .venv/
+.venv-ai/
 venv/
 
 # Secrets
 .env
+.env.*
+!.env.example
+.env.overwritten-backup
+.env.backup
+.env.*.bak
+*.env.bak
+
+# Defense-in-depth: never commit logs or private keys
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Testing and formatting
 .pytest_cache/
@@ -22,7 +36,11 @@ htmlcov/
 # Application data
 logs/
 chroma_data/
+models/fastembed/
+data/
 *.db
+*.sqlite
+*.sqlite3
 
 # IDE
 .idea/

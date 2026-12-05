@@ -1,0 +1,67 @@
+# NovelNexus Docker deployment: MySQL + FastAPI backend + Streamlit frontend.
+# Secrets/config come from the host .env (compose substitution); nothing secret
+# is baked into the images. The backend runs "alembic upgrade head" against the
+# isolated Docker MySQL only; the host's MySQL is never touched.
+
+services:
+  mysql:
+    image: mysql:8.0
+    command: ["--default-authentication-plugin=mysql_native_password"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${DB_NAME:-novelnexus_db}
+      MYSQL_USER: ${DB_USER:-novelnexus_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    build: .
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-novelnexus_db}
+      DB_USER: ${DB_USER:-novelnexus_app}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      DEBUG: ${DEBUG:-release}
+      # Optional local AI via host Ollama (disabled by default). host.docker.internal
+      # resolves to the host on Docker Desktop for Windows/Mac.
+      AGENTIC_DISCOVERY_ENABLED: ${AGENTIC_DISCOVERY_ENABLED:-false}
+      AI_OLLAMA_BASE_URL: ${AI_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      AI_OLLAMA_MODEL: ${AI_OLLAMA_MODEL:-llama3.2:latest}
+      SEMANTIC_RECOMMENDATIONS_ENABLED: ${SEMANTIC_RECOMMENDATIONS_ENABLED:-false}
+      # Optional Royal Road evidence (free tier only, disabled by default).
+      ROYALROAD_EVIDENCE_ENABLED: ${ROYALROAD_EVIDENCE_ENABLED:-false}
+      ROYALROAD_API_KEY: ${ROYALROAD_API_KEY:-}
+      ROYALROAD_MONTHLY_CREDIT_LIMIT: ${ROYALROAD_MONTHLY_CREDIT_LIMIT:-500}
+    command: sh -c "alembic upgrade head && uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: .
+    environment:
+      NOVELNEXUS_API_URL: http://backend:8000
+    command: streamlit run frontend/app.py --server.address=0.0.0.0 --server.port=8501
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mysql_data:

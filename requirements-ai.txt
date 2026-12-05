@@ -1,0 +1,6 @@
+# Optional local CPU semantic search. Install only when enabling that feature.
+fastembed>=0.9.1,<1.0
+# Optional agentic discovery and persistent local vector search.
+# Verified on Python 3.13: crewai 1.15.32 (litellm extra) + chromadb 1.5.9.
+crewai[litellm]==1.15.32
+chromadb==1.5.9

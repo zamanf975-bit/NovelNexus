@@ -1,4 +1,17 @@
 from database.models.user import User
 from database.models.user_profile import UserProfile
+from database.models.book import Book
+from database.models.library import Genre, ReadingStatus, UserLibraryEntry, UserPreferredGenre
+from database.models.catalog_metadata import Tag, Theme
 
-__all__ = ["User", "UserProfile"]
+__all__ = [
+    "Book",
+    "Genre",
+    "ReadingStatus",
+    "Tag",
+    "Theme",
+    "User",
+    "UserLibraryEntry",
+    "UserPreferredGenre",
+    "UserProfile",
+]
