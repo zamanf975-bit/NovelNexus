@@ -181,7 +181,7 @@
 
 ## 8. Git Status and Safe Files
 
-- **Current commit**: `0ebf379` — "Add deployment reports, security cleanup, and Supabase Edge Functions" (pushed to `origin/main`; parent `7dd3690`)
+- **Current commit**: `9a97001` — "Update final deployment report: security cleanup, Supabase verification, Vercel live status" (pushed to `origin/main`; previous implementation commit `0ebf379`, parent `7dd3690`)
 - Working tree: clean
 - Credentials in this commit and reports: **redacted** (DB password and Tavily key replaced with placeholders; no secret values committed)
 - `.env`, `.kilo/`, `frontend-next/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml` remain uncommitted/ignored — never commit these
