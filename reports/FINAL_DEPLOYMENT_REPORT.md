@@ -74,11 +74,10 @@
 - Required secret: `NOVELNEXUS_API_URL = "https://<render-backend-url>"`
 
 ### Vercel (Next.js frontend): LIVE and verified
-- Production: `https://novelnexus-alpha.vercel.app` (alias) → `https://novelnexus-hw75031vv-lynx-2793.vercel.app`
-- Deployment ID: `dpl_D5xkbPFJqWeUPFEHKBtxDBspGchn`, status **Ready**, build 29s
-- Live HTTP check: `GET /` → **200** (11,201 bytes)
-- Preview deployments also Ready (`https://novelnexus-bw3erqaed-lynx-2793.vercel.app`, `https://novelnexus-evr90boig-lynx-2793.vercel.app`)
-- Note: Git integration is not installed on the Vercel project (auto-deploy on push unavailable); redeploy manually via CLI if frontend code changes
+- Production: `https://novelnexus-alpha.vercel.app` → `https://novelnexus-vl2477tf8-lynx-2793.vercel.app`
+- Deployment ID: `dpl_BTpx5G5yEtBXPFYkwEdyvLHxBK39`, status **Ready**, build success
+- Live HTTP checks: `GET /` → **200** (15,661 bytes), `GET /discover` → **200** (12,295 bytes)
+- Note: Vercel Deployment Protection (`vercel_authentication`) is enabled on this deployment; preview/anon access may redirect to Vercel login. Git integration is not installed (auto-deploy on push unavailable); redeploy manually via CLI if frontend code changes.
 
 ---
 
@@ -87,7 +86,7 @@
 | Service | URL | Status |
 |---|---|---|
 | Supabase PostgreSQL | `aws-0-ap-southeast-1.pooler.supabase.com:5432` | ✅ Connected (verified read-only) |
-| Vercel Next.js frontend (production) | `https://novelnexus-alpha.vercel.app` | ✅ Live (HTTP 200) |
+| Vercel Next.js frontend (production) | `https://novelnexus-alpha.vercel.app` | ✅ Live (HTTP 200 on `/` and `/discover`) |
 | Vercel preview | `https://novelnexus-bw3erqaed-lynx-2793.vercel.app` | ✅ Ready |
 | Render backend | Not deployed | ❌ Manual setup required |
 | Streamlit frontend | Not deployed | ❌ Manual setup required |
