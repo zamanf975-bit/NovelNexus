@@ -1,0 +1,1895 @@
+{
+  "benchmark": "NovelNexus Recommendation Benchmark Phase 2A",
+  "version": 1,
+  "created": "2026-12-10",
+  "gold_standard_discipline": "Expected titles are never invented. Gold grades exist only for the 3-row local catalog (SKY PRIDE x2 duplicate editions, Cradle) from audited description evidence. All other prompts are gold-unavailable until a labeled catalog exists; their metrics must be reported NOT MEASURABLE.",
+  "grading_scale": {
+    "3": "strong match",
+    "2": "reasonable match",
+    "1": "weak match",
+    "0": "unsuitable or violates a hard exclusion (hard fail)"
+  },
+  "catalog_snapshot_note": "Local catalog at audit time: 3 rows (ids 1,7,8), 0 with genres/tags/themes.",
+  "baseline_subset_20": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q06",
+    "Q11",
+    "Q12",
+    "Q16",
+    "Q17",
+    "Q21",
+    "Q22",
+    "Q25",
+    "Q29",
+    "Q33",
+    "Q37",
+    "Q41",
+    "Q45",
+    "Q46",
+    "Q48",
+    "Q49",
+    "Q08"
+  ],
+  "prompts": [
+    {
+      "id": "Q01",
+      "category": "progression_fantasy",
+      "query": "Progression fantasy with satisfying power growth and a male protagonist who earns every step up.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "satisfying pacing"
+        ]
+      },
+      "mandatory_requirements": [
+        "progression mechanics evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "satisfying pacing"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "progression_fantasy"
+      ],
+      "eligible_in_current_catalog": "yes",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Cradle": {
+            "grade": 2,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Sky Pride": {
+            "grade": 2,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q02",
+      "category": "progression_fantasy",
+      "query": "I want a progression fantasy with levels or a system, but no cultivation.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [
+          "cultivation"
+        ],
+        "soft_preferences": [
+          "levels/system evidence"
+        ]
+      },
+      "mandatory_requirements": [
+        "progression or system mechanics"
+      ],
+      "hard_exclusions": [
+        "cultivation"
+      ],
+      "soft_preferences": [
+        "levels/system evidence"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "progression_fantasy_non_cultivation"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Cradle": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Sky Pride": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q03",
+      "category": "progression_fantasy",
+      "query": "LitRPG progression fantasy where the hero grows through quests and dungeons.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "dungeon content"
+        ]
+      },
+      "mandatory_requirements": [
+        "litrpg/quest progression"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "dungeon content"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "litrpg"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q04",
+      "category": "progression_fantasy",
+      "query": "Slow progression fantasy: weak to strong over hundreds of chapters, academy training.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "long-form"
+        ]
+      },
+      "mandatory_requirements": [
+        "slow progression",
+        "training/academy"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "long-form"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "progression_fantasy",
+        "academy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Cradle": {
+            "grade": 1,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q05",
+      "category": "progression_fantasy",
+      "query": "Progression fantasy with a female protagonist and careful, earned advancement.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "earned pacing"
+        ]
+      },
+      "mandatory_requirements": [
+        "progression",
+        "female protagonist evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "earned pacing"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "progression_fantasy_female_lead"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q06",
+      "category": "political_mastermind",
+      "query": "Political fantasy with a mastermind protagonist playing courts and factions against each other.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "court/faction content"
+        ]
+      },
+      "mandatory_requirements": [
+        "political intrigue evidenced",
+        "strategic protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "court/faction content"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "political_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q07",
+      "category": "political_mastermind",
+      "query": "A cunning protagonist manipulates an empire's politics from behind the scenes.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "shadow-player trope"
+        ]
+      },
+      "mandatory_requirements": [
+        "manipulative protagonist",
+        "political setting"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "shadow-player trope"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "political_fantasy",
+        "mastermind"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q08",
+      "category": "political_mastermind",
+      "query": "Fantasy with kingdom-building, logistics, and a ruler who wins by planning.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "management elements"
+        ]
+      },
+      "mandatory_requirements": [
+        "kingdom building",
+        "planning protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "management elements"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "kingdom_building"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q09",
+      "category": "political_mastermind",
+      "query": "Scheming protagonist, hidden backer, and court intrigue in a fantasy empire.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "hidden powers"
+        ]
+      },
+      "mandatory_requirements": [
+        "scheming protagonist",
+        "court intrigue"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "hidden powers"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "political_fantasy",
+        "mastermind"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q10",
+      "category": "political_mastermind",
+      "query": "A diplomat protagonist resolves conflicts through negotiation in a fantasy world.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "low-combat resolution"
+        ]
+      },
+      "mandatory_requirements": [
+        "diplomacy protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "low-combat resolution"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "political_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q11",
+      "category": "mystery_conspiracy",
+      "query": "Fantasy mystery with a conspiracy behind the protagonist's past and hidden history.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "hidden history"
+        ]
+      },
+      "mandatory_requirements": [
+        "mystery/conspiracy evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "hidden history"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "mystery_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q12",
+      "category": "mystery_conspiracy",
+      "query": "A detective-like protagonist investigates strange events in a fantasy city.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "urban fantasy setting"
+        ]
+      },
+      "mandatory_requirements": [
+        "investigation premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "urban fantasy setting"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "mystery_fantasy",
+        "urban"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q13",
+      "category": "mystery_conspiracy",
+      "query": "Epic fantasy where ancient history is a lie and the truth unravels slowly.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "epic scope"
+        ]
+      },
+      "mandatory_requirements": [
+        "hidden history",
+        "slow revelation"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "epic scope"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "epic_fantasy",
+        "mystery"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q14",
+      "category": "mystery_conspiracy",
+      "query": "Dark fantasy conspiracy: cults, secrets, and a protagonist who uncovers them.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "dark tone"
+        ]
+      },
+      "mandatory_requirements": [
+        "conspiracy/cult content"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "dark tone"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "dark_fantasy",
+        "mystery"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Sky Pride": {
+            "grade": 1,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q15",
+      "category": "mystery_conspiracy",
+      "query": "Mystery fantasy with convoluted, satisfying reveals and no deus ex machina.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "fair-play reveals"
+        ]
+      },
+      "mandatory_requirements": [
+        "mystery plotting evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "fair-play reveals"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "mystery_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q16",
+      "category": "ability_acquisition",
+      "query": "Fantasy where the protagonist steals abilities from defeated enemies and makes them permanent.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "permanent acquisition"
+        ]
+      },
+      "mandatory_requirements": [
+        "ability theft evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "permanent acquisition"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "ability_theft"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q17",
+      "category": "ability_acquisition",
+      "query": "Progression fantasy about absorbing powers, memories, or skills from others.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "progression"
+        ]
+      },
+      "mandatory_requirements": [
+        "absorption mechanic evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "progression"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "ability_absorption"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q18",
+      "category": "ability_acquisition",
+      "query": "A protagonist who copies skills by observing masters, in an academy setting.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "observation-based growth"
+        ]
+      },
+      "mandatory_requirements": [
+        "copying mechanic",
+        "academy"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "observation-based growth"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "ability_copying",
+        "academy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q19",
+      "category": "ability_acquisition",
+      "query": "Fantasy about devouring monsters to gain their powers, monster-evolution style.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "monster protagonist acceptable"
+        ]
+      },
+      "mandatory_requirements": [
+        "devour/absorb mechanic"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "monster protagonist acceptable"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "ability_absorption",
+        "monster_progression"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q20",
+      "category": "ability_acquisition",
+      "query": "System fantasy where defeating bosses permanently grants their abilities.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "boss progression"
+        ]
+      },
+      "mandatory_requirements": [
+        "system",
+        "permanent ability grants"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "boss progression"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "system_fantasy",
+        "ability_theft"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q21",
+      "category": "intelligent_charismatic",
+      "query": "An intelligent, charismatic male protagonist who talks and schemes his way out of danger.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "wit in premise/reviews"
+        ]
+      },
+      "mandatory_requirements": [
+        "clever/charismatic protagonist evidenced",
+        "male protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "wit in premise/reviews"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "clever_protagonist"
+      ],
+      "eligible_in_current_catalog": "partial",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Cradle": {
+            "grade": 1,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Sky Pride": {
+            "grade": 1,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q22",
+      "category": "intelligent_charismatic",
+      "query": "A witty female lead outsmarts stronger opponents in a fantasy adventure.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "humor/wit evidence"
+        ]
+      },
+      "mandatory_requirements": [
+        "clever protagonist",
+        "female lead"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "humor/wit evidence"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "clever_protagonist_female"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q23",
+      "category": "intelligent_charismatic",
+      "query": "The protagonist wins with plans and preparation, not raw power.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "preparation-focused premise"
+        ]
+      },
+      "mandatory_requirements": [
+        "plan-driven protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "preparation-focused premise"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "mastermind",
+        "clever_protagonist"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q24",
+      "category": "intelligent_charismatic",
+      "query": "A charming rogue protagonist in fantasy, all bluff and improvisation.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "humor"
+        ]
+      },
+      "mandatory_requirements": [
+        "charismatic/rogue protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "humor"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "rogue_protagonist"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q25",
+      "category": "overpowered_humor",
+      "query": "Overpowered protagonist with a comedic tone who solves problems effortlessly.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "comedic tone"
+        ]
+      },
+      "mandatory_requirements": [
+        "overpowered protagonist evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "comedic tone"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "overpowered",
+        "comedy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q26",
+      "category": "overpowered_humor",
+      "query": "Funny fantasy: an absurdly strong hero misunderstands social situations.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "fish-out-of-water humor"
+        ]
+      },
+      "mandatory_requirements": [
+        "overpowered",
+        "comedy premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "fish-out-of-water humor"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "overpowered",
+        "comedy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q27",
+      "category": "overpowered_humor",
+      "query": "OP protagonist keeps a low profile and just wants a quiet life, comedically failing.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "comedy"
+        ]
+      },
+      "mandatory_requirements": [
+        "overpowered premise",
+        "low-profile conceit"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "comedy"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "overpowered",
+        "slice_of_life_comedy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q28",
+      "category": "overpowered_humor",
+      "query": "Lighthearted overpowered-hero fantasy with found family warmth.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "found family"
+        ]
+      },
+      "mandatory_requirements": [
+        "overpowered protagonist",
+        "warm/heartwarming premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "found family"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "overpowered",
+        "heartwarming"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q29",
+      "category": "academy",
+      "query": "Academy fantasy with classes, rivals, and a protagonist rising through ranks.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "rank progression"
+        ]
+      },
+      "mandatory_requirements": [
+        "academy setting evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "rank progression"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "academy_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q30",
+      "category": "academy",
+      "query": "Magic academy novel with a bullied student who secretly grows stronger.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "secret growth"
+        ]
+      },
+      "mandatory_requirements": [
+        "academy",
+        "underdog protagonist"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "secret growth"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "academy_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Sky Pride": {
+            "grade": 1,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q31",
+      "category": "academy",
+      "query": "A military academy fantasy with strategy classes and found-family squad dynamics.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "strategy elements"
+        ]
+      },
+      "mandatory_requirements": [
+        "military academy",
+        "squad/found family"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "strategy elements"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "academy_fantasy",
+        "military"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q32",
+      "category": "academy",
+      "query": "Contemporary-school fantasy (litrpg school system) with a clever protagonist.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "clever protagonist"
+        ]
+      },
+      "mandatory_requirements": [
+        "school setting",
+        "system elements"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "clever protagonist"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "academy_litrpg"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q33",
+      "category": "dark_emotional",
+      "query": "Dark fantasy about loss and perseverance with real emotional development.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "hardship premise"
+        ]
+      },
+      "mandatory_requirements": [
+        "dark tone evidenced",
+        "emotional development"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "hardship premise"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "dark_fantasy"
+      ],
+      "eligible_in_current_catalog": "partial",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Sky Pride": {
+            "grade": 2,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q34",
+      "category": "dark_emotional",
+      "query": "Grimdark fantasy where choices have lasting costs and the hero is scarred by them.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "moral weight"
+        ]
+      },
+      "mandatory_requirements": [
+        "grimdark tone",
+        "consequences evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "moral weight"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "grimdark"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q35",
+      "category": "dark_emotional",
+      "query": "A hopeful story in a bleak world: kindness and found family against despair.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "found family"
+        ]
+      },
+      "mandatory_requirements": [
+        "hopeful-in-darkness premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "found family"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "dark_fantasy_hopeful"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q36",
+      "category": "dark_emotional",
+      "query": "Emotional fantasy about grief, mentorship, and a broken protagonist healing.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "healing arc"
+        ]
+      },
+      "mandatory_requirements": [
+        "grief/mentor premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "healing arc"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "emotional_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Sky Pride": {
+            "grade": 1,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q37",
+      "category": "adventure_exploration",
+      "query": "Adventure fantasy: exploring ruins, dungeons, and a dangerous wild frontier.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "dungeon/ruin content"
+        ]
+      },
+      "mandatory_requirements": [
+        "exploration premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "dungeon/ruin content"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "adventure_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q38",
+      "category": "adventure_exploration",
+      "query": "A travelogue-style fantasy journey across a vast world with new cultures.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "world variety"
+        ]
+      },
+      "mandatory_requirements": [
+        "journey premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "world variety"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "adventure_fantasy",
+        "travel"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q39",
+      "category": "adventure_exploration",
+      "query": "Monster-hunting adventure fantasy with a party exploring together.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "adventure tone"
+        ]
+      },
+      "mandatory_requirements": [
+        "monster hunting",
+        "party premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "adventure tone"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "adventure_fantasy",
+        "party"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q40",
+      "category": "adventure_exploration",
+      "query": "Exploration fantasy with cartography/map-making as the protagonist's craft.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "cozy adventure acceptable"
+        ]
+      },
+      "mandatory_requirements": [
+        "exploration craft premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "cozy adventure acceptable"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "adventure_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q41",
+      "category": "broad_discovery",
+      "query": "Surprise me: well-reviewed fantasy with strong writing, any subgenre.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "any subgenre"
+        ]
+      },
+      "mandatory_requirements": [
+        "strong writing evidence (reviews/source)"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "any subgenre"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "general_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q42",
+      "category": "broad_discovery",
+      "query": "Something popular readers rate highly that I probably haven't read.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "novelty preference"
+        ]
+      },
+      "mandatory_requirements": [
+        "popularity/ratings evidence"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "novelty preference"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "general_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q43",
+      "category": "broad_discovery",
+      "query": "Give me your best fantasy picks regardless of tropes, just make them good.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "diverse picks"
+        ]
+      },
+      "mandatory_requirements": [
+        "quality evidence"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "diverse picks"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "general_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q44",
+      "category": "broad_discovery",
+      "query": "A fantasy hidden gem: lower popularity but excellent reviews.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "hidden gem"
+        ]
+      },
+      "mandatory_requirements": [
+        "review quality evidence",
+        "low popularity acceptable"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "hidden gem"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "general_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q45",
+      "category": "strict_exclusions",
+      "query": "Find fantasy progression novels with a male protagonist, clever and charismatic personality, strong writing, mysteries, and satisfying power progression. Exclude cultivation, harem, and generic protagonists.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [
+          "cultivation",
+          "harem",
+          "generic protagonist"
+        ],
+        "soft_preferences": [
+          "clever/charismatic evidence",
+          "strong writing evidence"
+        ]
+      },
+      "mandatory_requirements": [
+        "progression",
+        "male protagonist",
+        "mystery"
+      ],
+      "hard_exclusions": [
+        "cultivation",
+        "harem",
+        "generic protagonist(inferred only when evidenced)"
+      ],
+      "soft_preferences": [
+        "clever/charismatic evidence",
+        "strong writing evidence"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "progression_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Cradle": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Sky Pride": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q46",
+      "category": "strict_exclusions",
+      "query": "Male protagonist only. Progression fantasy with mysteries. No cultivation, no harem, no romance subplot.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [
+          "female protagonist",
+          "cultivation",
+          "harem",
+          "romance"
+        ],
+        "soft_preferences": [
+          "satisfying progression"
+        ]
+      },
+      "mandatory_requirements": [
+        "progression",
+        "male protagonist",
+        "mystery"
+      ],
+      "hard_exclusions": [
+        "female protagonist",
+        "cultivation",
+        "harem",
+        "romance"
+      ],
+      "soft_preferences": [
+        "satisfying progression"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "progression_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Cradle": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Sky Pride": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q47",
+      "category": "strict_exclusions",
+      "query": "Fantasy adventure, absolutely no cultivation, xianxia, or harem elements. Male lead.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [
+          "cultivation",
+          "xianxia",
+          "harem"
+        ],
+        "soft_preferences": [
+          "western fantasy style"
+        ]
+      },
+      "mandatory_requirements": [
+        "adventure",
+        "male lead evidenced"
+      ],
+      "hard_exclusions": [
+        "cultivation",
+        "xianxia",
+        "harem"
+      ],
+      "soft_preferences": [
+        "western fantasy style"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "adventure_fantasy"
+      ],
+      "eligible_in_current_catalog": "partial_duplicate_only",
+      "gold_labels": {
+        "status": "partial_catalog_labels",
+        "confident_match_titles": {
+          "Sky Pride id=1": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Sky Pride id=7 (same work)": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          },
+          "Cradle": {
+            "grade": 0,
+            "basis": "catalog description/tags as of 2026-12-10 audit"
+          }
+        },
+        "note": "Grades cover only the 3-row local catalog; absence of a title means unlabeled, not irrelevant."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q48",
+      "category": "less_obvious",
+      "query": "Recommend a lesser-known fantasy with a genuinely unusual magic system.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "low popularity acceptable"
+        ]
+      },
+      "mandatory_requirements": [
+        "unusual magic system evidenced"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "low popularity acceptable"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "general_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q49",
+      "category": "less_obvious",
+      "query": "A niche fantasy about a cursed blacksmith protagonist crafting legendary gear.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "niche profession"
+        ]
+      },
+      "mandatory_requirements": [
+        "crafting/blacksmith premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "niche profession"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "crafting_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    },
+    {
+      "id": "Q50",
+      "category": "less_obvious",
+      "query": "Something unexpected: a fantasy where the antagonist is the protagonist of the story.",
+      "expected_structured_preferences": {
+        "content_to_avoid": [],
+        "soft_preferences": [
+          "surprise factor"
+        ]
+      },
+      "mandatory_requirements": [
+        "villain/antihero protagonist premise"
+      ],
+      "hard_exclusions": [],
+      "soft_preferences": [
+        "surprise factor"
+      ],
+      "desired_result_count": 5,
+      "relevant_catalog_categories": [
+        "general_fantasy"
+      ],
+      "eligible_in_current_catalog": "no_local",
+      "gold_labels": {
+        "status": "unavailable",
+        "confident_match_titles": {},
+        "note": "No reliable catalog evidence for a confirmed match; do not invent titles."
+      },
+      "evaluation_criteria": [
+        "hard-exclusion violations must be 0",
+        "Precision@5 and nDCG@5 computable only where gold_labels.status != unavailable",
+        "evidence coverage: returned items with usable description/premise",
+        "duplicate normalized-title rate within results"
+      ]
+    }
+  ]
+}

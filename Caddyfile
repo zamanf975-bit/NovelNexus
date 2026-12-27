@@ -1,0 +1,14 @@
+# NovelNexus edge proxy (Phase L3.0.1C).
+# APP_DOMAIN comes from the host environment (Compose: ${APP_DOMAIN:-localhost}).
+# - localhost (default): Caddy serves its internal CA certificate (local dev only).
+# - real domain: Caddy obtains/renews a Let's Encrypt certificate automatically,
+#   provided DNS points at the VM and ports 80/443 are reachable.
+# Streamlit is the only upstream in this password-auth launch. The FastAPI backend
+# is intentionally NOT proxied here (frontend -> backend stays on the internal
+# Compose network); add OAuth/API routes only when Google OAuth is enabled.
+# WebSocket upgrades (Streamlit) are handled by reverse_proxy automatically.
+
+{$APP_DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy frontend:8501
+}

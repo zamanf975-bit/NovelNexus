@@ -1,0 +1,156 @@
+{
+  "benchmark": "Gold-v2 (Phase L2)",
+  "version": 1,
+  "created": "2026-12-10",
+  "corpus": "data/catalog_seed_50.json records with verification_status=verified (46), mapped to Book fields per L2 dry-run (title/author/description/source=open_library/external_id/cover_url/genres/themes; tags empty in core mapping)",
+  "evaluation_method": {
+    "scorer": "backend.services.recommendation_scoring.score_book (production lexical scorer), called directly on transient Book objects; no DB, no embeddings, no network",
+    "ranking": "filter score>0 and no avoided_matches (production hard-constraint behavior), sort by score desc then title asc (deterministic tie-break), then backend.services.work_dedupe.dedupe_ranked_items; top 5 taken",
+    "precision_at_5": "expected_matches present in top5 / 5 (strict; denominator fixed at 5 even when expected set < 5). Also reported: acceptable-inclusive hits/5 and expected-set recall (hits / |expected|)",
+    "constraint_violation": "any top5 item with non-empty avoided_matches, or any excluded_title present in top5. Violators excluded from ranking are counted separately as diagnostics",
+    "duplicate_rate": "in the pre-dedupe raw top5, fraction of slots that are second-or-later occurrences of the same work (work_dedupe.same_work). Post-dedupe top5 is reported too (expected 0)",
+    "ranking_quality": "MRR = 1/rank of first expected hit (0 if none in top5); mean rank of expected hits within top5"
+  },
+  "prompts": [
+    {
+      "id": "G2-01",
+      "description": "Cultivation / LitRPG progression",
+      "preferred_genres": ["LitRPG", "Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Cultivation"]},
+      "expected_matches": ["Defiance of the Fall"],
+      "acceptable_matches": ["Azarinth Healer", "Dungeon Crawler Carl"],
+      "excluded_titles": [],
+      "evidence_basis": "Defiance of the Fall: genres LitRPG+Fantasy, theme Cultivation, power system 'System LitRPG merged with eastern cultivation'"
+    },
+    {
+      "id": "G2-02",
+      "description": "LitRPG / trapped in a game world",
+      "preferred_genres": ["LitRPG"],
+      "reading_preferences": {"preferred_themes": ["Trapped in game world"]},
+      "expected_matches": ["Dungeon Crawler Carl", "Azarinth Healer"],
+      "acceptable_matches": ["Defiance of the Fall", "Sword Art Online", "Overlord Vol. 1"],
+      "excluded_titles": [],
+      "evidence_basis": "Dungeon Crawler Carl + Azarinth Healer carry LitRPG genre; SAO/Overlord carry 'Trapped in game world' theme"
+    },
+    {
+      "id": "G2-03",
+      "description": "Epic fantasy sagas, war and prophecy",
+      "preferred_genres": ["Epic Fantasy"],
+      "reading_preferences": {"preferred_themes": ["War", "Prophecy"]},
+      "expected_matches": ["The Eye of the World", "The Way of Kings"],
+      "acceptable_matches": ["A Game of Thrones", "The Dragonbone Chair", "Of Blood and Fire"],
+      "excluded_titles": [],
+      "evidence_basis": "Epic Fantasy genre on Eye of the World/Way of Kings/Game of Thrones/Of Blood and Fire; War+Prophecy themes"
+    },
+    {
+      "id": "G2-04",
+      "description": "Magic academy / school",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Magic academy", "Academy"]},
+      "expected_matches": ["Harry Potter and the Philosopher's Stone", "The Atlas Six"],
+      "acceptable_matches": ["The Novice", "The Will of the Many", "The Poppy War"],
+      "excluded_titles": [],
+      "evidence_basis": "Harry Potter theme 'Magic school' + Hogwarts synopsis; Atlas Six theme 'Magic academy'; Novice/Will of the Many theme 'Academy'"
+    },
+    {
+      "id": "G2-05",
+      "description": "Female protagonist",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Female protagonist"]},
+      "expected_matches": ["Azarinth Healer"],
+      "acceptable_matches": ["A Court of Thorns and Roses", "Fourth Wing", "The Poppy War"],
+      "excluded_titles": [],
+      "evidence_basis": "Azarinth Healer theme 'Female protagonist' (structured hit). Others have protagonist_gender=female in seed but no core-mapping tag/theme encoding — expected to expose the pending tag-encoding decision"
+    },
+    {
+      "id": "G2-06",
+      "description": "Dragons",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Dragons"]},
+      "expected_matches": ["Fourth Wing", "Eragon", "The Hobbit"],
+      "acceptable_matches": ["Of Blood and Fire", "The Priory of the Orange Tree"],
+      "excluded_titles": [],
+      "evidence_basis": "'Dragons' theme on Fourth Wing/Eragon/Hobbit/Of Blood and Fire; Priory synopsis has dragonriders"
+    },
+    {
+      "id": "G2-07",
+      "description": "Hard science fiction survival",
+      "preferred_genres": ["Science Fiction", "Hard Science Fiction"],
+      "reading_preferences": {"preferred_themes": ["Survival"]},
+      "expected_matches": ["The Martian", "Project Hail Mary"],
+      "acceptable_matches": ["Children of Time"],
+      "excluded_titles": [],
+      "evidence_basis": "Martian theme 'Survival'; Project Hail Mary Hard SF + survival-of-humanity theme; Children of Time SF survival themes"
+    },
+    {
+      "id": "G2-08",
+      "description": "Heist and thieves",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Thieves", "Heist"]},
+      "expected_matches": ["The Lies of Locke Lamora", "Mistborn", "Theft of Swords"],
+      "acceptable_matches": [],
+      "excluded_titles": [],
+      "evidence_basis": "'Thieves' theme on Locke Lamora/Theft of Swords; 'Heist' theme on Mistborn"
+    },
+    {
+      "id": "G2-09",
+      "description": "Villain protagonist / revenge",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Villain protagonist", "Revenge"]},
+      "expected_matches": ["Overlord Vol. 1", "Prince of Thorns"],
+      "acceptable_matches": [],
+      "excluded_titles": [],
+      "evidence_basis": "'Villain protagonist' theme on Overlord; 'Revenge' theme on Prince of Thorns"
+    },
+    {
+      "id": "G2-10",
+      "description": "Fae / romantic fantasy",
+      "preferred_genres": ["Fantasy", "Romance"],
+      "reading_preferences": {"preferred_themes": ["Faeries", "Romance"]},
+      "expected_matches": ["A Court of Thorns and Roses"],
+      "acceptable_matches": ["Fourth Wing", "Uprooted"],
+      "excluded_titles": [],
+      "evidence_basis": "ACOTAR themes Faeries+Romance, genre Fantasy; Fourth Wing Fantasy+Romance genres"
+    },
+    {
+      "id": "G2-11",
+      "description": "EXCLUSION: no cultivation (hard constraint)",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"content_to_avoid": ["cultivation"]},
+      "expected_matches": ["The Eye of the World", "Mistborn"],
+      "acceptable_matches": ["The Way of Kings", "A Game of Thrones"],
+      "excluded_titles": ["Defiance of the Fall"],
+      "evidence_basis": "Defiance of the Fall must be hard-filtered (theme Cultivation + cultivation power system). Expected are big Fantasy novels with no cultivation evidence"
+    },
+    {
+      "id": "G2-12",
+      "description": "EXCLUSION: no romance (hard constraint)",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"content_to_avoid": ["romance"]},
+      "expected_matches": ["The Eye of the World", "The Lies of Locke Lamora"],
+      "acceptable_matches": ["Mistborn", "The Hobbit"],
+      "excluded_titles": ["A Court of Thorns and Roses", "Fourth Wing"],
+      "evidence_basis": "ACOTAR has Romance theme; Fourth Wing has Romance genre. Both must be hard-filtered despite Fantasy genre match"
+    },
+    {
+      "id": "G2-13",
+      "description": "Time-loop mechanics",
+      "preferred_genres": ["Fantasy"],
+      "reading_preferences": {"preferred_themes": ["Time loops"]},
+      "expected_matches": ["The Perfect Run"],
+      "acceptable_matches": [],
+      "excluded_titles": [],
+      "evidence_basis": "The Perfect Run theme 'Time loops'; power_system 'Time save-point: redo life on death'. Single-expected prompt (set-size probe)"
+    },
+    {
+      "id": "G2-14",
+      "description": "Ensemble science fiction and AI",
+      "preferred_genres": ["Science Fiction"],
+      "reading_preferences": {"preferred_themes": ["Artificial intelligence", "Life on other planets"]},
+      "expected_matches": ["We Are Legion", "Children of Time"],
+      "acceptable_matches": ["Project Hail Mary"],
+      "excluded_titles": [],
+      "evidence_basis": "We Are Legion theme 'Artificial intelligence'; Children of Time theme 'Life on other planets'; both Science Fiction"
+    }
+  ]
+}

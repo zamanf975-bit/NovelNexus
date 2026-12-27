@@ -1,0 +1,34 @@
+# NovelNexus Supabase Edge Function Configuration
+# Controls per-function API gateway behavior for Edge Functions.
+#
+# verify_jwt = true:  Gateway requires a valid Supabase Auth JWT before
+#                     forwarding the request to the function.
+# verify_jwt = false: Gateway forwards the request without JWT verification.
+#                     The function is responsible for its own authentication.
+
+# edge-auth-verify: Legacy password verification endpoint.
+# Takes email + password, verifies against the legacy Argon2id hash.
+# Users are NOT yet authenticated — this IS the authentication entry point.
+# JWT verification must be disabled; the function authenticates via its own
+# legacy credential check, not a Supabase Auth JWT.
+[functions.edge-auth-verify]
+verify_jwt = false
+
+# edge-complete-migration: Consumes a signed migration token (HMAC-SHA256
+# JWT) and sets a new Supabase Auth password via the Admin API.
+# Authenticates via its own migration token, not a Supabase Auth JWT.
+# JWT verification must be disabled; the function validates the migration
+# token itself (signature, purpose, expiry, JTI single-use consumption).
+[functions.edge-complete-migration]
+verify_jwt = false
+
+# edge-map-google-user: Maps a Supabase Auth Google-authenticated user to
+# their legacy account. Takes an access_token and verifies it via
+# supabase.auth.getUser(). Requires an authenticated Supabase session.
+# JWT verification must be enabled; the gateway enforces a valid JWT before
+# the function even runs.
+[functions.edge-map-google-user]
+verify_jwt = true
+
+# edge-google-oauth-callback: Superseded by Supabase Auth's native Google
+# OAuth provider. Not deployed. No configuration entry.
