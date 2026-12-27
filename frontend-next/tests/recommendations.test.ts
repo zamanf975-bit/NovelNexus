@@ -44,11 +44,19 @@ describe("fetchExcludedBookIds", () => {
     expect(calls).toEqual([]);
   });
 
-  it("throws a clear library error when the account has no mapping row", async () => {
+  it("returns no exclusions when the account has no mapping row", async () => {
     const { client } = fakeClient({ user: { id: "user-1" }, mapping: [] });
-    const promise = fetchExcludedBookIds(client);
-    await expect(promise).rejects.toBeInstanceOf(SupabaseDemoError);
-    await expect(promise).rejects.toThrow(/not mapped to a NovelNexus library yet/);
+    const result = await fetchExcludedBookIds(client);
+    expect(result.size).toBe(0);
+  });
+
+  it("returns no exclusions when the mapping query fails", async () => {
+    const { client } = fakeClient({
+      user: { id: "user-1" },
+      mappingError: { message: "database unavailable" },
+    });
+    const result = await fetchExcludedBookIds(client);
+    expect(result.size).toBe(0);
   });
 
   it("loads library exclusions for a mapped account using the legacy user id", async () => {
@@ -60,16 +68,5 @@ describe("fetchExcludedBookIds", () => {
     const result = await fetchExcludedBookIds(client);
     expect([...result].sort((a, b) => a - b)).toEqual([3, 9]);
     expect(calls).toEqual(["user_auth_mapping", "user_library_entries"]);
-  });
-
-  it("surfaces mapping query failures as a library error", async () => {
-    const { client } = fakeClient({
-      user: { id: "user-1" },
-      mappingError: { message: "database unavailable" },
-    });
-    await expect(fetchExcludedBookIds(client)).rejects.toMatchObject({
-      name: "SupabaseDemoError",
-      code: "library",
-    });
   });
 });

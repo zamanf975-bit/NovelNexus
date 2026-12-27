@@ -18,9 +18,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 let cachedClient: SupabaseClient | null = null;
 
 function readConfig(): { url: string; key: string } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
+  if (!rawUrl || !key) return null;
+  // Normalize: strip any trailing path (e.g. /rest/v1/) so the Supabase
+  // client can construct its own REST URL. A misconfigured env var that
+  // includes the REST path would otherwise produce double-nested URLs.
+  const url = rawUrl.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
   return { url, key };
 }
 

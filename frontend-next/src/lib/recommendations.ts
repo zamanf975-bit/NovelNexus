@@ -188,7 +188,13 @@ async function fetchAllRows<T>(
     let query = sb.from(table).select(columns).range(from, to);
     for (const column of orderBy) query = query.order(column);
     const { data, error } = await query;
-    if (error) throw new SupabaseDemoError(`Supabase query failed on "${table}".`, "query");
+    if (error) {
+      const detail = error.message || error.code || "unknown error";
+      throw new SupabaseDemoError(
+        `Supabase query failed on "${table}": ${detail}`,
+        "query",
+      );
+    }
     const pageRows = (data ?? []) as T[];
     rows.push(...pageRows);
     if (pageRows.length < PAGE_SIZE) return rows;
@@ -484,28 +490,23 @@ export async function fetchExcludedBookIds(sb: SupabaseClient): Promise<Set<numb
   const { data: { user }, error: userError } = await sb.auth.getUser();
   if (userError || !user) return new Set();
 
+  // The user_auth_mapping table may not exist in all deployments (the app
+  // uses FastAPI JWT auth, not Supabase Auth, for library data). Treat any
+  // failure here as "no exclusion" rather than crashing the whole search.
   const { data: mapping, error: mappingError } = await sb
     .from("user_auth_mapping")
     .select("legacy_user_id")
     .eq("supabase_auth_user_id", user.id);
-  if (mappingError) {
-    throw new SupabaseDemoError("Could not load your account mapping. Please try again.", "library");
-  }
-  const legacyUserId = mapping?.[0]?.legacy_user_id;
-  if (legacyUserId == null) {
-    throw new SupabaseDemoError(
-      "This Supabase account is not mapped to a NovelNexus library yet, so library exclusion is unavailable.",
-      "library",
-    );
-  }
+  if (mappingError || !mapping || mapping.length === 0) return new Set();
+
+  const legacyUserId = mapping[0]?.legacy_user_id;
+  if (legacyUserId == null) return new Set();
 
   const { data: entries, error: entriesError } = await sb
     .from("user_library_entries")
     .select("book_id")
     .eq("user_id", legacyUserId);
-  if (entriesError) {
-    throw new SupabaseDemoError("Could not load your library. Please try again.", "library");
-  }
+  if (entriesError) return new Set();
   return new Set((entries ?? []).map((entry) => Number(entry.book_id)));
 }
 
