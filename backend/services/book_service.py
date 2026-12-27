@@ -111,7 +111,9 @@ def get_all_books(
     limit: int = 20,
     genre: str | None = None,
     q: str | None = None,
+    sort: str = "desc",
 ):
+    order = Book.id.asc() if sort == "asc" else Book.id.desc()
     if user_id is None:
         query = db.query(Book).options(
             selectinload(Book.genres),
@@ -130,7 +132,7 @@ def get_all_books(
                     func.lower(func.coalesce(Book.author, "")).like(term),
                 )
             )
-        books = query.order_by(Book.id.desc()).offset(skip).limit(limit).all()
+        books = query.order_by(order).offset(skip).limit(limit).all()
         return [(book, None) for book in books]
 
     query = db.query(Book, UserLibraryEntry.status).options(
@@ -158,7 +160,7 @@ def get_all_books(
                 UserLibraryEntry.user_id == user_id,
             ),
         )
-        .order_by(Book.id.desc())
+        .order_by(order)
         .offset(skip)
         .limit(limit)
         .all()

@@ -121,6 +121,7 @@ def list_books(
     limit: int = 20,
     genre: str | None = None,
     q: str | None = None,
+    sort: str = "desc",
     current_user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
@@ -134,6 +135,7 @@ def list_books(
         limit=limit,
         genre=genre,
         q=q,
+        sort=sort,
     )
     return [make_book_response(book, personal_status) for book, personal_status in rows]
 

@@ -31,7 +31,7 @@ export default function HomePage() {
     let cancelled = false;
     (async () => {
       try {
-        const books = await api.listBooks({ limit: 4, token: token ?? undefined });
+        const books = await api.listBooks({ limit: 4, sort: "asc", token: token ?? undefined });
         if (!cancelled) setFeatured(books);
       } catch (err) {
         if (!cancelled) setError(friendlyError(err));

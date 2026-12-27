@@ -160,7 +160,7 @@ export function createApiClient(deps: ApiDeps = {}) {
     me: (token: string) => request<UserResponse>("/auth/me", { token }),
 
     // --- Books ---
-    listBooks: (params: { skip?: number; limit?: number; genre?: string; q?: string; token?: string | null } = {}) =>
+    listBooks: (params: { skip?: number; limit?: number; genre?: string; q?: string; sort?: string; token?: string | null } = {}) =>
       request<Book[]>("/books/", {
         token: params.token,
         query: {
@@ -168,6 +168,7 @@ export function createApiClient(deps: ApiDeps = {}) {
           limit: params.limit ?? 50,
           genre: params.genre,
           q: params.q,
+          sort: params.sort,
         },
       }),
     getBook: (bookId: number, token?: string | null) =>
