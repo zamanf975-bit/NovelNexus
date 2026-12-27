@@ -48,7 +48,7 @@ data/
 
 # NovelNexus deployment secrets and local tooling
 .kilo/
-frontend-next/
+# frontend-next/ is now tracked (its own .gitignore handles build artifacts)
 frontend/.streamlit/secrets.toml
 
 # Supabase local CLI state
