@@ -505,7 +505,11 @@ def score_book(
     for category, values in categories.items():
         if not values:
             continue
-        matched = 0
+        # Weighted matched count: structured metadata matches count 1.0,
+        # title/description fallback matches count only 0.25 so generic
+        # keyword coincidences in prose cannot outrank real structured
+        # metadata (e.g. a classic that mentions "power" in its blurb).
+        matched = 0.0
         for preference in values:
             source = _structured_match_source(category, preference, book)
             if source is None:
@@ -514,7 +518,8 @@ def score_book(
                 else:
                     continue
 
-            matched += 1
+            weight = 1.0 if source != "title/description fallback" else 0.25
+            matched += weight
             label = (
                 f"preferred genre: {preference}"
                 if category == "genres"
