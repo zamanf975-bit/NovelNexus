@@ -74,10 +74,13 @@
 - Required secret: `NOVELNEXUS_API_URL = "https://<render-backend-url>"`
 
 ### Vercel (Next.js frontend): LIVE and verified
-- Production: `https://novelnexus-alpha.vercel.app` → `https://novelnexus-vl2477tf8-lynx-2793.vercel.app`
+- Production: `https://novelnexus-alpha.vercel.app` -> `https://novelnexus-vl2477tf8-lynx-2793.vercel.app`
 - Deployment ID: `dpl_BTpx5G5yEtBXPFYkwEdyvLHxBK39`, status **Ready**, build success
-- Live HTTP checks: `GET /` → **200** (15,661 bytes), `GET /discover` → **200** (12,295 bytes)
-- Note: Vercel Deployment Protection (`vercel_authentication`) is enabled on this deployment; preview/anon access may redirect to Vercel login. Git integration is not installed (auto-deploy on push unavailable); redeploy manually via CLI if frontend code changes.
+- Live HTTP checks: `GET /` -> **200** (15,661 bytes), `GET /discover` -> **200** (12,295 bytes)
+- Vercel project root directory: `frontend-next` (set via CLI; reproducible from GitHub `main`)
+- Next.js source now committed to GitHub (`frontend-next/`), build artifacts and secrets gitignored
+- Typecheck: `tsc --noEmit` passes; tests: 29/29 passed
+- Note: Vercel Deployment Protection (`vercel_authentication`) is enabled on this deployment; preview/anon access may redirect to Vercel login. Git integration is not installed (auto-deploy on push unavailable; install the Vercel GitHub app at https://github.com/apps/vercel to enable auto-deploy). Redeploy manually via CLI if needed.
 
 ---
 
@@ -180,7 +183,7 @@
 
 ## 8. Git Status and Safe Files
 
-- **Current commit**: `9a97001` — "Update final deployment report: security cleanup, Supabase verification, Vercel live status" (pushed to `origin/main`; previous implementation commit `0ebf379`, parent `7dd3690`)
+- **Current commit**: `4d9a74a` -- "Bring Next.js frontend into repository and unignore frontend-next source" (pushed to `origin/main`; prior commits `0ea140b`, `0ebf379`)
 - Working tree: clean
 - Credentials in this commit and reports: **redacted** (DB password and Tavily key replaced with placeholders; no secret values committed)
 - `.env`, `.kilo/`, `frontend-next/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml` remain uncommitted/ignored — never commit these
