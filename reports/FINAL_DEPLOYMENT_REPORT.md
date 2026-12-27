@@ -162,6 +162,13 @@ The production `NEXT_PUBLIC_SUPABASE_URL` was set to `https://fmeypwatcbarpselns
 - `fea88d6` - Add sort parameter to books endpoint and feature quality novels on homepage
 - `3324c8f` - Update report with production search repair and verification results
 
+### Search unification (2026-12-27)
+- **Discover page**: Replaced the separate Supabase direct-search ("Recommendation demo") with the backend search API (`/recommendations/search`). Both the natural-language search and the catalog/filter section now use the same backend pipeline.
+- **Removed**: `fetchCatalogRecommendations`, `fetchExcludedBookIds`, `friendlySupabaseError`, `getSupabaseBrowserClient`, `isSupabaseConfigured` imports from Discover page. Supabase client no longer used for search.
+- **Google OAuth**: Documented required env vars in `render.yaml` (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_FRONTEND_REDIRECT_URI). Backend endpoint `/auth/google/authorize` returns 503 until credentials are set (correct behavior). User must create OAuth 2.0 credentials in Google Cloud Console and set them in Render dashboard.
+- **Verified**: Vercel production redeployed (`dpl_44EmaYAhVYuCraN5MtGN2Zrc2o9T`), `GET /` -> 200. Backend search `POST /recommendations/search` -> 200, 5 results. Google OAuth endpoint returns 503 (not configured, as expected without credentials).
+- **Typecheck**: passes. **Tests**: 29/29 frontend, 4/4 backend (book tests).
+
 ---
 
 ## 6. Remaining Blockers and Limitations
@@ -210,7 +217,7 @@ No other manual setup is required. Render and Vercel are already deployed and li
 
 ## 8. Git Status and Safe Files
 
-- **Current commit**: `3324c8f` -- "Update report with production search repair and verification results" (pushed to `origin/main`)
+- **Current commit**: `144055f` -- "Unify Discover search to use backend API; document Google OAuth env vars" (pushed to `origin/main`)
 - Working tree: clean
 - Credentials in this commit and reports: **redacted** (DB password and Tavily key replaced with placeholders; no secret values committed)
 - `.env`, `.kilo/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml` remain uncommitted/ignored — never commit these
