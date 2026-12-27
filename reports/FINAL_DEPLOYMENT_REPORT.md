@@ -140,6 +140,34 @@
 - ✅ Reindex embeddings idempotent (manifest cache; re-run reuses vectors)
 - ✅ Catalog pagination offset fix (`/books/?offset=40` returns different page than default)
 
+## 5.1 Production Search Repair (2026-12-27)
+
+### Root cause
+The production `NEXT_PUBLIC_SUPABASE_URL` was set to `https://fmeypwatcbarpselnsed.supabase.co/rest/v1/` (with `/rest/v1/` suffix). The Supabase JS client appends `/rest/v1/` itself, producing a double-nested URL (`/rest/v1/rest/v1/...`) that returned 404/empty results. This caused "Supabase query failed on 'book_genres'" and "Supabase query failed on 'book theme'" errors, and "No matches found" even when matching books existed.
+
+### Fixes applied
+- Corrected `NEXT_PUBLIC_SUPABASE_URL` in Vercel production to `https://fmeypwatcbarpselnsed.supabase.co` (removed `/rest/v1/` suffix).
+- Made the Supabase client (`src/lib/supabase.ts`) robust: strips any trailing `/rest/v1/` or trailing slashes from the configured URL.
+- Improved error reporting in `fetchAllRows` (`src/lib/recommendations.ts`): now includes the actual Supabase error message instead of just the table name.
+- Made `fetchExcludedBookIds` graceful: returns empty set when `user_auth_mapping` table doesn't exist or user isn't mapped, instead of throwing and breaking search.
+- Removed duplicate Sky Pride record (ID 7, "manual" source) from Supabase; only canonical ID 1 remains. No user library entries referenced ID 7.
+
+### Homepage catalog fix
+- Added `sort` parameter to `GET /books/` endpoint (asc/desc, default desc).
+- Homepage now fetches books with `sort=asc` to feature quality novels (IDs 1-125) instead of recently imported generic non-fiction (IDs 200+).
+
+### Verification
+- Vercel production redeployed (`dpl_7gST3RMQtGVaAe7H1FAYYuS2XDQN`): `GET /` -> 200, `GET /discover` -> 200.
+- Render backend: `GET /books/?sort=asc&limit=3` -> 200, returns Sky Pride, Cradle, A Court of Thorns and Roses.
+- Render backend search: `POST /recommendations/search` -> 200, returns 5 relevant results.
+- Library CRUD on live backend: add (201), list (200), delete (204) all verified.
+- Frontend tests: 29/29 pass. Backend tests: 4/4 pass (book tests). Typecheck: pass.
+
+### Git commits
+- `86598b1` - Fix Supabase URL normalization and improve error reporting in frontend
+- `fea88d6` - Add sort parameter to books endpoint and feature quality novels on homepage
+- `f0f18d5` - Final report: Next.js in repo, Vercel root configured, production verified
+
 ---
 
 ## 6. Remaining Blockers Requiring User Authorization
@@ -183,7 +211,7 @@
 
 ## 8. Git Status and Safe Files
 
-- **Current commit**: `4d9a74a` -- "Bring Next.js frontend into repository and unignore frontend-next source" (pushed to `origin/main`; prior commits `0ea140b`, `0ebf379`)
+- **Current commit**: `fea88d6` -- "Add sort parameter to books endpoint and feature quality novels on homepage" (pushed to `origin/main`)
 - Working tree: clean
 - Credentials in this commit and reports: **redacted** (DB password and Tavily key replaced with placeholders; no secret values committed)
 - `.env`, `.kilo/`, `frontend-next/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml` remain uncommitted/ignored — never commit these
