@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 import logging
@@ -25,6 +26,26 @@ app = FastAPI(
     version="0.1.0",
 )
 install_request_logging(app)
+
+# Browser CORS (Phase N1): the Next.js frontend runs on a different origin
+# and calls this API directly with an Authorization: Bearer header, which
+# browsers block without CORS headers. The Streamlit frontend never needed
+# this (server-to-server). Origins are an explicit env-configured allowlist
+# (settings.cors_allow_origins); credentials stay disabled because auth is
+# bearer-header based, not cookie based. No route/schema behavior changes.
+_cors_origins = [
+    origin.strip()
+    for origin in settings.cors_allow_origins.split(",")
+    if origin.strip()
+]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 # Add rate limit headers to responses
 @app.middleware("http")

@@ -65,6 +65,15 @@ class ExternalCandidate:
     # Each snippet is a dict matching SourceReviewEvidence fields
     # (review_id, source, text, reference_url). Kept transient; never persisted.
     review_snippets: list[dict] = field(default_factory=list)
+    # Deep research fields (populated by Tavily Extract). All default to
+    # empty/None so existing callers are unaffected.
+    extracted_content: str | None = None
+    premise: str | None = None
+    protagonist: str | None = None
+    publication_info: str | None = None
+    evidence_urls: list[str] = field(default_factory=list)
+    confidence_level: str = "low"  # low/medium/high
+    verification_status: str = "unverified"  # unverified/verified/contested
 
 
 def _normalize_subject(value: object) -> str | None:

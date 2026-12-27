@@ -1,7 +1,12 @@
-# NovelNexus Docker deployment: MySQL + FastAPI backend + Streamlit frontend.
+# NovelNexus Docker deployment: MySQL + FastAPI backend + Streamlit frontend,
+# fronted by Caddy (the only publicly exposed service) for HTTPS.
 # Secrets/config come from the host .env (compose substitution); nothing secret
 # is baked into the images. The backend runs "alembic upgrade head" against the
 # isolated Docker MySQL only; the host's MySQL is never touched.
+# Phase L3.0.1C hardening: backend/frontend ports are NOT published to the host;
+# all traffic arrives via Caddy -> frontend (Streamlit) and the frontend talks to
+# the backend over the internal Compose network (http://backend:8000). MySQL is
+# reachable only inside the Compose network. All AI features stay off.
 
 services:
   mysql:
@@ -21,6 +26,11 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.0"
 
   backend:
     build: .
@@ -40,28 +50,82 @@ services:
       AI_OLLAMA_BASE_URL: ${AI_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       AI_OLLAMA_MODEL: ${AI_OLLAMA_MODEL:-llama3.2:latest}
       SEMANTIC_RECOMMENDATIONS_ENABLED: ${SEMANTIC_RECOMMENDATIONS_ENABLED:-false}
+      # Deterministic-only first deployment: live research and Tavily stay off.
+      LIVE_RESEARCH_ENABLED: ${LIVE_RESEARCH_ENABLED:-false}
+      LIVE_RESEARCH_LLM_ENABLED: ${LIVE_RESEARCH_LLM_ENABLED:-false}
+      TAVILY_ENABLED: ${TAVILY_ENABLED:-false}
+      WEB_DISCOVERY_ENABLED: ${WEB_DISCOVERY_ENABLED:-false}
       # Optional Royal Road evidence (free tier only, disabled by default).
       ROYALROAD_EVIDENCE_ENABLED: ${ROYALROAD_EVIDENCE_ENABLED:-false}
       ROYALROAD_API_KEY: ${ROYALROAD_API_KEY:-}
       ROYALROAD_MONTHLY_CREDIT_LIMIT: ${ROYALROAD_MONTHLY_CREDIT_LIMIT:-500}
     command: sh -c "alembic upgrade head && uvicorn backend.main:app --host 0.0.0.0 --port 8000"
-    ports:
-      - "8000:8000"
+    # No host_ports: the API is reachable only inside the Compose network
+    # (frontend via http://backend:8000; Caddy does not proxy the API in the
+    # password-auth launch). Do not publish 8000 on a public VM.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
     depends_on:
       mysql:
         condition: service_healthy
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
 
   frontend:
     build: .
     environment:
       NOVELNEXUS_API_URL: http://backend:8000
     command: streamlit run frontend/app.py --server.address=0.0.0.0 --server.port=8501
-    ports:
-      - "8501:8501"
+    # No host_ports: Streamlit is reached only via Caddy (see caddy service).
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8501/_stcore/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.0"
+
+  # Public edge: Caddy terminates TLS and reverse-proxies to Streamlit
+  # (WebSocket upgrades are handled by reverse_proxy automatically).
+  # $APP_DOMAIN selects the public hostname (default: localhost for local dev).
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
 
 volumes:
   mysql_data:
+  caddy_data:
+  caddy_config:

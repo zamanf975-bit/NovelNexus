@@ -198,8 +198,8 @@ def test_external_scoring_includes_deterministic_component():
     )
 
     # Semantic relevance is below floor (0), but the deterministic genre match
-    # still contributes 0.30 * 100 = 30, so external is not unfairly zeroed.
-    assert ranked[0]["score"] == 30.0
+    # still contributes 0.30 * 15 = 4.5, so external is not unfairly zeroed.
+    assert ranked[0]["score"] == 4.5
     assert "Fantasy" in ranked[0]["matching_genres"]
 
 def _install_local_book(client, auth_headers):
@@ -460,7 +460,7 @@ def test_zero_score_external_does_not_enter_crew2(client, auth_headers, monkeypa
 
     # Relevant by tag, but orthogonal embedding and no title/description genre
     # match -> deterministic 0 and semantic 0 -> hybrid 0.
-    external = _ext("openlibrary:OL6W", "Obscure Book", tags=["Fantasy"])
+    external = _ext("openlibrary:OL6W", "Obscure Book", tags=["Cooking"])
     captured = {}
 
     class _Provider:
@@ -595,7 +595,7 @@ def test_low_score_external_below_threshold_not_in_crew2(
                     "tags": ["Fantasy"],
                     "metadata_available": True,
                 },
-                "score": 2.0,
+                "score": 0.5,
                 "explanation": "x",
                 "matching_preferences": [],
                 "matching_genres": [],

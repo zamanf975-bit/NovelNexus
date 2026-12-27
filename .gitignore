@@ -45,3 +45,12 @@ data/
 # IDE
 .idea/
 .vscode/
+
+# NovelNexus deployment secrets and local tooling
+.kilo/
+frontend-next/
+frontend/.streamlit/secrets.toml
+
+# Supabase local CLI state
+supabase/.temp/
+supabase/.branches/

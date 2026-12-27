@@ -100,3 +100,10 @@ class Book(Base):
     tags: Mapped[list["Tag"]] = relationship(
         secondary=book_tags, back_populates="books"
     )
+    # Optional 1:1 provenance details (Phase L2.2). Books without a details
+    # row (all pre-existing/manual books) remain fully valid.
+    details: Mapped["BookDetails | None"] = relationship(
+        back_populates="book",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )

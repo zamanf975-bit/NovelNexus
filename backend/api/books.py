@@ -117,16 +117,20 @@ def import_royalroad_book(
 @router.get("/", response_model=list[BookResponse])
 def list_books(
     skip: int = 0,
+    offset: int | None = None,
     limit: int = 20,
     genre: str | None = None,
     q: str | None = None,
     current_user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
+    # Support both `skip` (legacy) and `offset` (common client convention).
+    # When `offset` is provided it takes precedence; `skip` remains valid.
+    effective_skip = offset if offset is not None else skip
     rows = get_all_books(
         db=db,
         user_id=current_user.id if current_user else None,
-        skip=skip,
+        skip=effective_skip,
         limit=limit,
         genre=genre,
         q=q,

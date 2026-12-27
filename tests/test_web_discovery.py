@@ -80,8 +80,6 @@ def web_config(monkeypatch):
     monkeypatch.setattr(web.settings, "web_discovery_min_interval_seconds", 0.0)
     monkeypatch.setattr(web.settings, "tavily_enabled", False)
     monkeypatch.setattr(web.settings, "tavily_api_key", "")
-    monkeypatch.setattr(web.settings, "exa_enabled", False)
-    monkeypatch.setattr(web.settings, "exa_api_key", "")
     # Never touch robots.txt or the network for robots in unit tests.
     monkeypatch.setattr(web, "_allowed_by_robots", lambda url: True)
     return monkeypatch
@@ -235,8 +233,6 @@ def test_missing_credentials_makes_no_request(web_config, monkeypatch):
     web_config.setattr(web.settings, "direct_scraping_enabled", False)
     web_config.setattr(web.settings, "tavily_enabled", True)
     web_config.setattr(web.settings, "tavily_api_key", "")
-    web_config.setattr(web.settings, "exa_enabled", True)
-    web_config.setattr(web.settings, "exa_api_key", "")
     fake = _FakeRequests()
     _install_requests(monkeypatch, fake)
 
@@ -245,29 +241,20 @@ def test_missing_credentials_makes_no_request(web_config, monkeypatch):
     assert fake.post_calls == []
 
 
-def test_tavily_quota_exhaustion_falls_back_to_exa(web_config, monkeypatch):
-    page_url = "https://blog.example/exa-result"
+def test_tavily_quota_exhaustion_returns_empty(web_config, monkeypatch):
     web_config.setattr(web.settings, "tavily_enabled", True)
     web_config.setattr(web.settings, "tavily_api_key", "tvly-test")
-    web_config.setattr(web.settings, "exa_enabled", True)
-    web_config.setattr(web.settings, "exa_api_key", "exa-test")
     fake = _FakeRequests(
-        get_map={page_url: _Resp(200, PAGE_TWO_BOOKS)},
         post_map={
             "https://api.tavily.com/search": _Resp(402, json_data={}),
-            "https://api.exa.ai/search": _Resp(
-                200, json_data={"results": [{"url": page_url}]}
-            ),
         },
     )
     _install_requests(monkeypatch, fake)
 
     candidates = web.web_search_many(["fantasy"], limit=5)
 
-    assert len(candidates) == 2
-    assert all(c.discovery_provider == "exa" for c in candidates)
+    assert candidates == []
     assert "https://api.tavily.com/search" in fake.post_calls
-    assert "https://api.exa.ai/search" in fake.post_calls
 
 
 def test_tavily_used_when_configured(web_config, monkeypatch):
@@ -288,7 +275,6 @@ def test_tavily_used_when_configured(web_config, monkeypatch):
 
     assert len(candidates) == 2
     assert all(c.discovery_provider == "tavily" for c in candidates)
-    assert "https://api.exa.ai/search" not in fake.post_calls
 
 
 # ---------------------------------------------------------------------------

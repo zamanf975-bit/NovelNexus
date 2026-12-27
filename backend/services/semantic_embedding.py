@@ -23,6 +23,10 @@ class FastEmbedProvider:
         self._model = None
         self._lock = Lock()
 
+    @property
+    def model_name(self) -> str:
+        return MODEL_NAME
+
     def _get_model(self):
         if self._model is None:
             with self._lock:

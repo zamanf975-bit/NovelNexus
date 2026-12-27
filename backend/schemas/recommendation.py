@@ -47,6 +47,10 @@ class RecommendationResponse(BaseModel):
     matching_evidence: list[str] = Field(default_factory=list)
     analyst_rank: int | None = Field(default=None, ge=1)
     evaluation: SuitabilityEvaluation | None = None
+    # Additive Phase L1 live-research fields. Existing modes leave these
+    # unset (None), so current clients and responses are unchanged.
+    evidence_confidence: Literal["high", "medium", "low", "unknown"] | None = None
+    relevance_score: float | None = Field(default=None, ge=0, le=100)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -72,5 +76,11 @@ class RecommendationSearchRequest(BaseModel):
 
 class RecommendationSearchResponse(BaseModel):
     recommendations: list[RecommendationResponse] = Field(default_factory=list)
-    mode: Literal["agentic", "semantic", "deterministic_fallback"]
+    mode: Literal["agentic", "semantic", "deterministic_fallback", "live_research"]
     message: str | None = None
+    # Additive Phase L1 live-research status: "complete" when all enabled
+    # sources answered within budget, "partial" when the hard deadline cut
+    # research short or a source was unavailable, "degraded" when only the
+    # local catalog+Open Library legs ran (e.g. Tavily quota). None for
+    # pre-existing modes.
+    research_status: Literal["complete", "partial", "degraded"] | None = None

@@ -1,5 +1,14 @@
-﻿
+
 import logging
+import os
+import sys
+
+# Ensure the repository root and this app's directory are importable when
+# Streamlit runs frontend/app.py. Streamlit normally adds the script directory
+# to sys.path, but hosting/AppTest setups do not always, and the app imports
+# top-level modules (components, config, services) that live in frontend/.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import requests
 import streamlit as st
@@ -99,7 +108,7 @@ def render_cover(book: dict, cover_slot: str = "cover-1") -> None:
         book.get("cover_url"), title, author, get_google_books_cover
     )
     if cover_url:
-        st.image(cover_url, use_container_width=True)
+        st.image(cover_url, width="stretch")
     else:
         st.html(
             f"""
@@ -342,7 +351,7 @@ with st.sidebar:
         st.success(f"Signed in as {user['username']}")
         st.caption(user["email"])
 
-        if st.button("Log out", use_container_width=True):
+        if st.button("Log out", width="stretch"):
 
             st.session_state.access_token = None
             st.session_state.current_user = None
@@ -368,7 +377,7 @@ with st.sidebar:
         st.link_button(
             "Continue with Google",
             f"{API_BASE_URL}/auth/google/authorize",
-            use_container_width=True,
+            width="stretch",
         )
         st.caption(
             "You'll be redirected to Google to choose your account, then "
@@ -392,7 +401,7 @@ with st.sidebar:
 
                 submitted = st.form_submit_button(
                     "Login",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
                 if submitted:
@@ -445,7 +454,7 @@ with st.sidebar:
 
                 submitted = st.form_submit_button(
                     "Create account",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
                 if submitted:
@@ -554,7 +563,7 @@ if page == "Home":
         search_clicked = st.button(
             "Discover",
             icon=":material/arrow_forward:",
-            use_container_width=True,
+            width="stretch",
         )
 
     if search_clicked:
@@ -591,7 +600,7 @@ if page == "Home":
                 name,
                 icon=icon,
                 key=f"genre_{name}",
-                use_container_width=True,
+                width="stretch",
             ):
                 request_navigation("Discover", genre=name)
 
@@ -747,7 +756,7 @@ elif page == "Discover":
 
                 submitted = st.form_submit_button(
                     "Import Book",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
                 if submitted:
@@ -825,7 +834,7 @@ elif page == "Discover":
 
                 submitted = st.form_submit_button(
                     "Add book",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
                 if submitted:

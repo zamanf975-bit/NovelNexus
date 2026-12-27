@@ -1,0 +1,52 @@
+# NovelNexus Render deployment configuration (FastAPI backend -> Supabase PostgreSQL)
+# Apply this file in the Render dashboard (Blueprint) or set the equivalent
+# environment variables manually. Secret values are NOT stored here; set them
+# in the Render dashboard under Environment.
+#
+# Do not modify .env or .env.example. Do not commit real passwords or keys.
+
+services:
+  - type: web
+    name: novelnexus-api
+    env: python
+    plan: free
+    region: singapore
+    buildCommand: "pip install -r requirements-backend.txt"
+    startCommand: "uvicorn backend.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /health
+    envVars:
+      - key: DB_BACKEND
+        value: postgresql
+      - key: DEBUG
+        value: release
+      - key: PG_USER
+        value: postgres.fmeypwatcbarpselnsed
+      - key: PG_HOST
+        value: aws-0-ap-southeast-1.pooler.supabase.com
+      - key: PG_PORT
+        value: "5432"
+      - key: PG_DBNAME
+        value: postgres
+      - key: PG_SSLMODE
+        value: require
+      - key: PG_CONNECT_TIMEOUT
+        value: "15"
+      # Required secrets/settings — set these in the Render dashboard (never
+      # commit real values). JWT_SECRET_KEY is generated securely by Render.
+      - key: PG_PASSWORD
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Comma-separated allowed origins, e.g.
+      # https://<streamlit-app>.streamlit.app,https://<vercel-app>.vercel.app
+      - key: CORS_ALLOW_ORIGINS
+        sync: false
+      # Google OAuth (optional; omit/leave blank to disable Google sign-in)
+      # - key: GOOGLE_CLIENT_ID
+      #   sync: false
+      # - key: GOOGLE_CLIENT_SECRET
+      #   sync: false
+      # - key: GOOGLE_REDIRECT_URI
+      #   value: https://novelnexus-api.onrender.com/auth/google/callback
+      # - key: GOOGLE_FRONTEND_REDIRECT_URI
+      #   value: https://<vercel-app>.vercel.app

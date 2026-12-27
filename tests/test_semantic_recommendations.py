@@ -139,7 +139,7 @@ def test_missing_book_description_is_safe():
     assert results[0]["book"].description is None
 
 
-def test_content_to_avoid_penalty_applies_even_without_positive_profile_preferences():
+def test_content_to_avoid_rejects_candidate_even_without_positive_profile_preferences():
     book = catalog_book(1, "Dragon Story with Body Horror")
     preference_score = score_book(book, [], {"content_to_avoid": ["body horror"]})
     assert preference_score.score == 0
@@ -153,8 +153,9 @@ def test_content_to_avoid_penalty_applies_even_without_positive_profile_preferen
         FakeEmbedder(),
         10,
     )
-    assert results[0]["score"] == 40
-    assert "asked to avoid" in results[0]["explanation"]
+    # Hard rejection applies regardless of semantic similarity: no results
+    # are returned instead of a penalized-but-still-ranked candidate.
+    assert results == []
 
 
 def test_single_low_similarity_candidate_is_not_recommended():
@@ -231,7 +232,7 @@ def test_different_queries_produce_different_scores_for_same_book():
     assert beta[0]["score"] == 20.0
 
 
-def test_profile_contribution_and_avoid_penalty_are_preserved():
+def test_profile_contribution_preserved_and_avoided_candidate_rejected():
     book = catalog_book(
         1,
         "Dragon Story with Body Horror",
@@ -249,11 +250,10 @@ def test_profile_contribution_and_avoid_penalty_are_preserved():
         {"content_to_avoid": ["body horror"]},
         provider,
         10,
-    )[0]
+    )
 
     assert without_avoid["score"] == 80.0
-    assert with_avoid["score"] == 50.0
-    assert "asked to avoid" in with_avoid["explanation"]
+    assert with_avoid == []
 
 
 def test_empty_result_when_no_candidate_passes_similarity_floor():
@@ -301,6 +301,7 @@ def test_semantic_search_authentication_query_validation_and_library_exclusion(
     ).status_code == 422
 
     monkeypatch.setattr(semantic_service.settings, "semantic_recommendations_enabled", True)
+    monkeypatch.setattr(semantic_service.settings, "agentic_discovery_enabled", False)
     monkeypatch.setattr(semantic_service, "get_embedding_provider", lambda: FakeEmbedder())
     assert client.put(
         "/profile/",
@@ -355,6 +356,7 @@ def test_disabled_semantic_search_returns_labeled_deterministic_fallback(
     client, auth_headers, monkeypatch
 ):
     monkeypatch.setattr(semantic_service.settings, "semantic_recommendations_enabled", False)
+    monkeypatch.setattr(semantic_service.settings, "agentic_discovery_enabled", False)
     client.put(
         "/profile/",
         headers=auth_headers,
@@ -383,6 +385,7 @@ def test_model_failure_returns_deterministic_fallback_without_logging_query(
     client, auth_headers, monkeypatch, caplog
 ):
     monkeypatch.setattr(semantic_service.settings, "semantic_recommendations_enabled", True)
+    monkeypatch.setattr(semantic_service.settings, "agentic_discovery_enabled", False)
 
     def unavailable_provider():
         raise RuntimeError("provider unavailable")

@@ -33,7 +33,14 @@ from backend.services.external_book_source import (
     search_openlibrary_many,
     set_request_id,
 )
-from backend.services.recommendation_scoring import AVOID_PENALTY_POINTS, score_book
+from backend.services.query_preferences import (
+    extract_query_exclusions,
+    merge_content_to_avoid,
+)
+from backend.services.recommendation_scoring import (
+    score_book,
+    score_external_candidate,
+)
 from backend.services.recommendation_service import get_recommendation_context
 from backend.services.novel_evaluation import (
     build_evaluation_input,
@@ -42,6 +49,7 @@ from backend.services.novel_evaluation import (
     source_reference_url,
 )
 from backend.services.semantic_embedding import get_embedding_provider
+from backend.services.work_dedupe import dedupe_ranked_items, dedupe_similarities
 from backend.services.semantic_recommendation_service import (
     cosine_to_semantic_relevance,
     rank_books,
@@ -49,7 +57,11 @@ from backend.services.semantic_recommendation_service import (
 
 # Indirection so tests can stub external discovery without network access.
 external_search = search_openlibrary_many
-from backend.services.web_discovery_service import web_search_many as _web_search_many
+from backend.services.web_discovery_service import (
+    _domain,
+    _short,
+    web_search_many as _web_search_many,
+)
 
 # Indirection so tests can stub hybrid web discovery without network access.
 web_discovery_search = _web_search_many
@@ -160,6 +172,12 @@ def keep_explicit_query_preferences(
             if phrase and f" {phrase} " in query_text and phrase not in seen:
                 accepted[field_name].append(value.strip())
                 seen.add(phrase)
+    # B4: normalize avoid values so an LLM-returned "exclude cultivation"
+    # becomes the bare searchable term "cultivation" instead of passing
+    # through as an ineffective literal phrase.
+    accepted["content_to_avoid"] = merge_content_to_avoid(
+        accepted.get("content_to_avoid", [])
+    )
     return ExtractedPreferences(**accepted)
 
 
@@ -312,9 +330,9 @@ _NONFICTION_MARKERS = _DECISIVE_NONFICTION_MARKERS | _AMBIGUOUS_NONFICTION_MARKE
 
 # External candidates need at least this hybrid score to reach Crew 2. Local
 # candidates already require semantic >= 0.65 (hybrid >= ~45 from semantics
-# alone); a low bar of 10 admits candidates with a real genre/theme signal
-# (deterministic genre match alone yields 30) while rejecting near-noise (e.g. 2).
-EXTERNAL_MIN_HYBRID = 10.0
+# alone); a low bar of 1.0 admits candidates with any real signal while
+# rejecting near-noise.
+EXTERNAL_MIN_HYBRID = 1.0
 
 # Per-field cap for diagnostic log text so a single candidate cannot flood logs.
 _LOG_TEXT_LIMIT = 120
@@ -482,6 +500,200 @@ def build_external_queries(
     return result
 
 
+# ---------------------------------------------------------------------------
+# Tavily deep research helpers
+# ---------------------------------------------------------------------------
+
+_TAVILY_DOMAINS = [
+    "royalroad.com",
+    "novelupdates.com",
+    "novelfire.com",
+    "scribblehub.com",
+    "wattpad.com",
+]
+
+
+def _build_tavily_queries(
+    query: str,
+    extracted: object,
+    genres: list[str],
+    preferences: dict,
+) -> list[str]:
+    """Generate focused, domain-specific Tavily queries from user preferences.
+
+    Returns up to 6 queries covering multiple novel platforms and the reader's
+    explicit preferences. Repeated identical queries are avoided.
+    """
+    query_terms = []
+    for value in (genres or [])[:3]:
+        if isinstance(value, str) and value.strip():
+            query_terms.append(value.strip())
+
+    queries: list[str] = []
+    seen: set[str] = set()
+
+    def _add(q: str) -> None:
+        key = q.strip().casefold()
+        if key and key not in seen:
+            seen.add(key)
+            queries.append(q.strip())
+
+    # Domain-specific platform searches for ALL supported domains.
+    # Excluded terms are never added as positive search terms (Phase L1):
+    # content_to_avoid is enforced in post-retrieval hard filtering, where
+    # it cannot pollute (or invert) search ranking.
+    for domain in _TAVILY_DOMAINS:
+        if query_terms:
+            _add(f"site:{domain} {' '.join(query_terms[:2])} novel")
+        else:
+            _add(f"site:{domain} fantasy novel")
+    if len(queries) >= 6:
+        return queries[:6]
+
+    # Preference-driven search (positive terms only)
+    if query_terms:
+        _add(" ".join(query_terms[:2]) + " novel")
+    if len(queries) >= 6:
+        return queries[:6]
+
+    # Fallback from raw query
+    raw_words = [w for w in re.findall(r"[\w]+", query or "") if w.casefold() not in _QUERY_STOPWORDS][:4]
+    if len(raw_words) >= 2:
+        _add(" ".join(raw_words))
+
+    # Generic novel discovery fillers
+    if not queries:
+        _add("progression fantasy novel royalroad")
+        _add("litrpg novel scribblehub")
+
+    return queries[:6]
+
+
+def _build_tavily_candidate(
+    search_result: dict,
+    extracted_page: dict | None,
+    preferred_genres: list[str],
+    preferences: dict,
+) -> ExternalCandidate | None:
+    """Build an ExternalCandidate from a Tavily search result + optional extract.
+
+    Parses title, author, premise, protagonist, genres, publication info from
+    search snippets and extracted page content. Never invents missing fields.
+    """
+    url = search_result.get("url", "")
+    title = search_result.get("title", "") or ""
+    snippet = search_result.get("content", "") or ""
+    score = search_result.get("score", 0.0)
+
+    if not title or not url:
+        return None
+
+    # Start from search-result metadata
+    premise = None
+    protagonist = None
+    publication_info = None
+    # Provenance: user preferred genres are NOT candidate evidence and must
+    # never be copied onto the candidate. Genre relevance is scored later
+    # only when supported by candidate text/metadata itself.
+    extracted_genres: list[str] = []
+    evidence_urls = [url]
+    confidence_level = "low"
+    verification_status = "unverified"
+
+    # Use extracted page content for deeper parsing
+    if extracted_page:
+        raw_content = extracted_page.get("raw_content", "") or ""
+        page_title = extracted_page.get("title") or title
+        if page_title:
+            title = page_title
+        # Parse author from content (heuristic)
+        author_match = re.search(
+            r"(?:by|author)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)",
+            raw_content,
+            re.IGNORECASE,
+        )
+        author = author_match.group(1).strip() if author_match else None
+        # Parse premise (first substantive paragraph)
+        paragraphs = [p.strip() for p in raw_content.split("\n") if len(p.strip()) > 50]
+        premise = paragraphs[0][:500] if paragraphs else snippet[:500]
+        # Detect publication status (heuristic signal only; see confidence
+        # rules below -- regex-derived fields never raise confidence alone)
+        if re.search(r"(?:completed|finished|complete)", raw_content, re.IGNORECASE):
+            publication_info = "completed"
+        elif re.search(r"(?:ongoing|hiatus|hiatus|hiatus)", raw_content, re.IGNORECASE):
+            publication_info = "ongoing"
+        # Evidence confidence (Phase L1): an extract alone does NOT make a
+        # candidate partially_verified. All page fields above are regex
+        # heuristics and stay low-confidence unless two independent fields
+        # from the page agree with the search result: the page title must
+        # match the search-result title (normalized), an author must have
+        # been extracted, and the premise must be substantive (>=80 chars).
+        def _norm_title(value: str) -> str:
+            return " ".join(re.sub(r"[^a-z0-9 ]", " ", (value or "").casefold()).split())
+
+        title_agrees = _norm_title(page_title) == _norm_title(search_result.get("title", ""))
+        if title_agrees and author and premise and len(premise) >= 80:
+            confidence_level = "medium"
+            verification_status = "partially_verified"
+        evidence_urls.append(url)
+    else:
+        author = None
+        premise = snippet[:500] if snippet else None
+        confidence_level = "low"
+        verification_status = "unverified"
+
+    # Detect protagonist (heuristic: named character in premise)
+    protagonist = None
+    if premise:
+        proto_match = re.search(
+            r"(?:protagonist|main character|hero|heroine)\s+(?:is\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)",
+            premise,
+            re.IGNORECASE,
+        )
+        if proto_match:
+            protagonist = proto_match.group(1).strip()
+
+    # Detect ability/power mechanics from premise
+    # (kept as tags for evaluation agent to interpret)
+    tags: list[str] = []
+    if premise:
+        lowered = premise.casefold()
+        if "steal" in lowered or "theft" in lowered:
+            tags.append("ability_theft")
+        if "absorb" in lowered:
+            tags.append("ability_absorption")
+        if "copy" in lowered:
+            tags.append("ability_copying")
+        if "level" in lowered or "system" in lowered:
+            tags.append("progression")
+
+    return ExternalCandidate(
+        candidate_id=f"tavily:{_short(url)}:{_short(title)}",
+        title=title.strip(),
+        author=author,
+        description=premise,
+        cover_url=None,
+        source="tavily",
+        external_id=_short(url),
+        source_url=url,
+        genres=extracted_genres,
+        tags=tags,
+        metadata_available=bool(premise or author),
+        source_domain=_domain(url),
+        discovery_provider="tavily",
+        metadata_provenance="tavily_search_extract",
+        source_urls=[url],
+        review_snippets=[],
+        extracted_content=extracted_page.get("raw_content") if extracted_page else None,
+        premise=premise,
+        protagonist=protagonist,
+        publication_info=publication_info,
+        evidence_urls=evidence_urls,
+        confidence_level=confidence_level,
+        verification_status=verification_status,
+    )
+
+
 def _make_external_tool(original_query: str, limit: int):
     """Create a request-scoped external catalog search tool (Open Library)."""
     from crewai.tools import BaseTool
@@ -523,6 +735,112 @@ def _make_external_tool(original_query: str, limit: int):
     return ExternalCatalogSearchTool()
 
 
+# ---------------------------------------------------------------------------
+# Tavily Search + Extract tools for the Discovery Researcher
+# ---------------------------------------------------------------------------
+
+_TAVILY_SEARCH_DESCRIPTION = (
+    "Search the live web for novel candidates. Returns URLs, titles, snippets "
+    "and relevance scores. Use search_depth='basic' for broad discovery and "
+    "'advanced' for deeper research. Pass domain-specific queries (e.g. "
+    "\"royalroad.com litrpg progression fantasy\") to target specific platforms."
+    " Requires both 'query' and 'search_depth'."
+)
+
+
+def _make_tavily_search_tool(budget) -> object:
+    """Create a request-scoped Tavily Search CrewAI tool.
+
+    The tool calls the Tavily search API and returns structured results
+    (title, URL, snippet, score). Budget is shared with the extract tool.
+    """
+    from crewai.tools import BaseTool
+    from pydantic import BaseModel, Field
+
+    class TavilySearchArguments(BaseModel):
+        query: str = Field(description="Natural-language web search query")
+        search_depth: str = Field(
+            default="basic",
+            description="Search depth: 'basic' for broad discovery, "
+            "'advanced' for deeper research.",
+        )
+
+    class TavilySearchTool(BaseTool):
+        name: str = "tavily_search"
+        description: str = _TAVILY_SEARCH_DESCRIPTION
+        args_schema: type[BaseModel] = TavilySearchArguments
+        _budget: object = None
+
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self._budget = budget
+
+        def _run(self, query: str, search_depth: str = "basic") -> str:
+            from backend.services.web_discovery_service import (
+                _tavily_search,
+            )
+
+            results = _tavily_search(
+                [query],
+                self._budget,
+                timeout=settings.web_discovery_timeout_seconds,
+                search_depth=search_depth,
+            )
+            import json as _json
+
+            return _json.dumps(results, ensure_ascii=False)
+
+    return TavilySearchTool()
+
+
+_TAVILY_EXTRACT_DESCRIPTION = (
+    "Extract full content from one or more web page URLs using Tavily Extract. "
+    "Returns the extracted title and raw_content for each URL. Use this after "
+    "tavily_search to read original novel pages. Requires 'urls' (list of strings)."
+)
+
+
+def _make_tavily_extract_tool(budget) -> object:
+    """Create a request-scoped Tavily Extract CrewAI tool.
+
+    The tool calls the Tavily extract API and returns extracted page content
+    (title, raw_content). Budget is shared with the search tool.
+    """
+    from crewai.tools import BaseTool
+    from pydantic import BaseModel, Field
+
+    class TavilyExtractArguments(BaseModel):
+        urls: list[str] = Field(
+            description="List of web page URLs to extract content from"
+        )
+
+    class TavilyExtractTool(BaseTool):
+        name: str = "tavily_extract"
+        description: str = _TAVILY_EXTRACT_DESCRIPTION
+        args_schema: type[BaseModel] = TavilyExtractArguments
+        _budget: object = None
+
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self._budget = budget
+
+        def _run(self, urls: list[str]) -> str:
+            from backend.services.web_discovery_service import (
+                _tavily_extract,
+            )
+
+            results = _tavily_extract(
+                urls,
+                self._budget,
+                timeout=settings.web_discovery_timeout_seconds,
+            )
+            import json as _json
+
+            return _json.dumps(results, ensure_ascii=False)
+
+    return TavilyExtractTool()
+
+
 def run_discovery_crew(
     query: str,
     eligible_books: list[Book],
@@ -555,15 +873,35 @@ def run_discovery_crew(
         max(settings.ai_candidate_pool_size, 1),
         eligible_books,
     )
+    # Per-request Tavily budget shared by search + extract tools.
+    from backend.services.web_discovery_service import _TavilyBudget, _get_tavily_ledger
+
+    tavily_budget = _TavilyBudget(settings, ledger=_get_tavily_ledger())
+    tavily_search_tool = _make_tavily_search_tool(tavily_budget)
+    tavily_extract_tool = _make_tavily_extract_tool(tavily_budget)
     discovery_agent = Agent(
         role="Novel Discovery Researcher",
-        goal="Retrieve eligible catalog candidates through the Chroma search tool.",
+        goal=(
+            "Discover novel candidates across accessible websites using Tavily "
+            "Search and Extract, then read original pages to verify title, author, "
+            "premise, protagonist, genres, themes, and publication status."
+        ),
         backstory=(
-            "You search only the NovelNexus shared book catalog. Always call the "
-            "provided catalog search tool. Never create book IDs or book facts."
+            "You are a deep-research agent for novel discovery. Always call "
+            "tavily_search first with focused, domain-specific queries (Royal Road, "
+            "Novel Updates, NovelFire, Scribble Hub, Wattpad, and other indexed novel "
+            "platforms). Then call tavily_extract on promising original novel pages "
+            "to read their full content. Never create book IDs or book facts. "
+            "Extract only what is actually on the page; mark inaccessible pages "
+            "honestly. Deduplicate candidates by normalized title and author."
         ),
         llm=llm,
-        tools=[search_tool, _make_external_tool(query, 5)],
+        tools=[
+            search_tool,
+            _make_external_tool(query, 5),
+            tavily_search_tool,
+            tavily_extract_tool,
+        ],
         verbose=False,
         allow_delegation=False,
         max_iter=3,
@@ -954,42 +1292,34 @@ def _rank_external(
         len(candidates),
     )
     query_vector = vectors[0]
-    avoided_preferences = (
-        reading_preferences.get("content_to_avoid", [])
-        if isinstance(reading_preferences, dict)
-        else []
-    )
-    avoided_count = (
-        len(avoided_preferences)
-        if isinstance(avoided_preferences, list)
-        else 0
-    )
     ranked: list[dict] = []
     for candidate, vector in zip(candidates, vectors[1:]):
         similarity = _cosine(query_vector, vector)
         relevance = cosine_to_semantic_relevance(similarity)
         semantic = 0.0 if relevance is None else relevance
-        shim = SimpleNamespace(
-            title=candidate.title,
-            description=candidate.description,
-            genres=list(candidate.genres),
-            themes=[],
-            tags=list(candidate.tags),
-            tone=None,
-            pacing=None,
-            length_category=None,
+        deterministic = score_external_candidate(
+            candidate, preferred_genres, reading_preferences
         )
-        deterministic = score_book(shim, preferred_genres, reading_preferences)
-        avoid_penalty = (
-            AVOID_PENALTY_POINTS * len(deterministic.avoided_matches) / avoided_count
-            if avoided_count
-            else 0.0
-        )
+        # Hard constraint: any avoided-content match rejects the candidate
+        # entirely, regardless of semantic relevance.
+        if deterministic.score == 0.0 and deterministic.avoided_matches:
+            continue
+        # Insufficient evidence: no premise/description means exclusions and
+        # relevance cannot be verified ("not verified" is not "safe").
+        if deterministic.matching_evidence and deterministic.matching_evidence[
+            0
+        ].startswith("insufficient evidence"):
+            logger.info(
+                "External candidate rejected request_id=%s stage=external_insufficient_evidence candidate_id=%s",
+                get_request_id(),
+                candidate.candidate_id,
+            )
+            continue
         hybrid = max(
             0.0,
             min(
                 100.0,
-                0.70 * semantic + 0.30 * deterministic.positive_score - avoid_penalty,
+                0.70 * semantic + 0.30 * deterministic.positive_score,
             ),
         )
         logger.info(
@@ -1079,6 +1409,15 @@ def search_with_agents(
         request_id,
         len(eligible_books),
     )
+    # B1: extract current-query hard exclusions deterministically, before any
+    # retrieval, so they apply even when the local pool/Chroma retrieval is
+    # empty (external-only discovery) and even if Crew 1 never runs.
+    query_exclusions = extract_query_exclusions(query)
+    logger.info(
+        "Discovery request_id=%s stage=query_exclusions terms=%s",
+        request_id,
+        query_exclusions,
+    )
 
     vector_index = index or get_chroma_book_index()
     extracted = ExtractedPreferences()
@@ -1094,6 +1433,11 @@ def search_with_agents(
             query,
             [book.id for book in eligible_books],
             min(len(eligible_books), max(settings.ai_candidate_pool_size, limit)),
+        )
+        # Work-level dedupe at retrieval: alternate editions collapse to the
+        # best-supported record before Crew 1 / ranking ever see them.
+        initial_retrieval = dedupe_similarities(
+            initial_retrieval, {book.id: book for book in eligible_books}
         )
         if initial_retrieval:
             logger.info(
@@ -1131,10 +1475,17 @@ def search_with_agents(
                 if book_id in book_by_id
             ]
             if candidates:
+                local_genres, local_preferences = merge_preferences(
+                    saved_genres, saved_preferences, extracted
+                )
+                local_preferences["content_to_avoid"] = merge_content_to_avoid(
+                    local_preferences.get("content_to_avoid"), query_exclusions
+                )
                 ranked = rank_books(
                     query,
                     candidates,
-                    *merge_preferences(saved_genres, saved_preferences, extracted),
+                    local_genres,
+                    local_preferences,
                     embedding_provider=None,
                     limit=max(len(candidates), limit),
                     similarity_by_book_id=retrieval,
@@ -1146,6 +1497,12 @@ def search_with_agents(
 
     genres, preferences = merge_preferences(
         saved_genres, saved_preferences, extracted
+    )
+    # Same current-query exclusions govern external discovery/ranking and
+    # final selection, including the external-only path where Crew 1 and
+    # preference extraction never ran.
+    preferences["content_to_avoid"] = merge_content_to_avoid(
+        preferences.get("content_to_avoid"), query_exclusions
     )
 
     # Ephemeral external discovery (never persisted). Failure degrades to local.
@@ -1177,6 +1534,58 @@ def search_with_agents(
         len(external_candidates),
     )
 
+    # Deep Tavily research: Search + Extract original pages for verified evidence.
+    tavily_candidates: list[ExternalCandidate] = []
+    if settings.tavily_enabled and settings.tavily_api_key:
+        try:
+            from backend.services.web_discovery_service import (
+                _TavilyBudget,
+                _get_tavily_ledger,
+                _tavily_extract,
+                _tavily_search,
+            )
+
+            tavily_budget = _TavilyBudget(settings, ledger=_get_tavily_ledger())
+            tavily_queries = _build_tavily_queries(query, extracted, genres, preferences)
+            search_results = _tavily_search(
+                tavily_queries,
+                tavily_budget,
+                timeout=settings.web_discovery_timeout_seconds,
+                search_depth="basic",
+            )
+            # Select promising original novel pages for extraction (cap at budget).
+            extract_urls: list[str] = []
+            seen_urls: set[str] = set()
+            for result in search_results:
+                url = result["url"]
+                if url in seen_urls or len(extract_urls) >= tavily_budget.extracts_remaining:
+                    continue
+                seen_urls.add(url)
+                extract_urls.append(url)
+            extracted_pages = _tavily_extract(
+                extract_urls,
+                tavily_budget,
+                timeout=settings.web_discovery_timeout_seconds,
+            )
+            for result in search_results:
+                url = result["url"]
+                page = extracted_pages.get(url)
+                candidate = _build_tavily_candidate(result, page, genres, preferences)
+                if candidate:
+                    tavily_candidates.append(candidate)
+        except Exception as exc:
+            logger.warning(
+                "Tavily deep research failed request_id=%s error_type=%s",
+                request_id,
+                type(exc).__name__,
+            )
+            tavily_candidates = []
+    logger.info(
+        "Discovery request_id=%s stage=tavily_raw count=%d",
+        request_id,
+        len(tavily_candidates),
+    )
+
     web_candidates: list[ExternalCandidate] = []
     if settings.web_discovery_enabled:
         try:
@@ -1195,7 +1604,7 @@ def search_with_agents(
         request_id,
         len(web_candidates),
     )
-    external_candidates = [*external_candidates, *web_candidates]
+    external_candidates = [*external_candidates, *web_candidates, *tavily_candidates]
     external_raw_count = len(external_candidates)
 
     seen_external: set[str] = set()
@@ -1236,12 +1645,19 @@ def search_with_agents(
         if accepted:
             relevant_external.append(candidate)
     external_candidates = relevant_external
+    # Evidence gate: candidates without any description or premise cannot be
+    # verified and must not be presented as recommendations.
+    evidenced_external: list[ExternalCandidate] = []
+    for candidate in external_candidates:
+        description = getattr(candidate, "description", None) or ""
+        premise = getattr(candidate, "premise", None) or ""
+        if not description.strip() and not premise.strip():
+            continue
+        evidenced_external.append(candidate)
+    external_candidates = evidenced_external
     logger.info(
-        "Discovery request_id=%s stage=external_merge duplicates_removed=%d local_duplicates_removed=%d relevance_excluded=%d retained=%d",
+        "Discovery request_id=%s stage=evidence_gate retained=%d",
         request_id,
-        external_raw_count - len(unique_external),
-        len(unique_external) - before_relevance,
-        before_relevance - len(external_candidates),
         len(external_candidates),
     )
     external_ranked = _rank_external(
@@ -1301,6 +1717,22 @@ def search_with_agents(
             evaluation_inputs.append(build_external_evaluation_input(candidate))
 
     ranked_all = ranked + external_ranked
+    # Work-level dedupe across the combined local+external pool, before
+    # Crew 2 selection: one edition per work wins a slot.
+    ranked_all = dedupe_ranked_items(ranked_all)
+    representative_ids = {
+        (
+            item["external_book"]["candidate_id"]
+            if isinstance(item.get("external_book"), dict)
+            else str(item["book"].id)
+        )
+        for item in ranked_all
+    }
+    evaluation_inputs = [
+        candidate
+        for candidate in evaluation_inputs
+        if str(candidate.book_id) in representative_ids
+    ]
 
     # Limit candidates passed to Crew 2 to control latency.
     # Only the top _MAX_CREW2_CANDIDATES by hybrid score are evaluated and ranked,

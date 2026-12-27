@@ -4,6 +4,7 @@ from sqlalchemy import engine_from_config, pool
 from backend.core.database import Base
 from database.models import (  # noqa: F401
     Book,
+    BookDetails,
     Genre,
     Tag,
     Theme,
@@ -27,7 +28,7 @@ def database_url() -> str:
     # explicitly supplied a URL (as the isolated migration tests do).
     from backend.core.database import database_url as application_database_url
 
-    return application_database_url.render_as_string(hide_password=False)
+    return application_database_url().render_as_string(hide_password=False)
 
 
 def run_migrations_offline() -> None:

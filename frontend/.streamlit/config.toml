@@ -1,0 +1,24 @@
+# Streamlit configuration for NovelNexus.
+# Copy to .streamlit/config.toml (local) or set via secrets in Streamlit Cloud.
+
+[theme]
+base = "dark"
+primaryColor = "#c9a96e"
+backgroundColor = "#101114"
+secondaryBackgroundColor = "#191a20"
+textColor = "#f2efe8"
+font = "sans serif"
+
+[server]
+address = "0.0.0.0"
+port = 8501
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[logger]
+level = "info"

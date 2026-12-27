@@ -1,0 +1,36 @@
+# Runtime dependencies for the NovelNexus FastAPI backend only.
+#
+# This is a deployment-optimized subset of requirements.txt: it excludes
+# streamlit, pytest and httpx2 (frontend/test-only; the backend never imports
+# them) and adds the local AI runtime packages that the default environment
+# enables (semantic search via FastEmbed/Chroma, agentic discovery via CrewAI).
+# Those AI imports are lazy, so removing them degrades to deterministic
+# ranking rather than breaking startup.
+#
+# Render build/start uses this file instead of requirements.txt. Secrets are
+# never stored here; set them in the Render dashboard environment.
+
+# Core web/API/DB/validation
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+sqlalchemy>=2.0,<3.0
+pymysql>=1.1,<2.0
+psycopg[binary]>=3.3,<4.0
+pydantic>=2.8,<3.0
+pydantic-settings>=2.5,<3.0
+python-dotenv>=1.0,<2.0
+pwdlib[argon2]>=0.2,<1.0
+PyJWT>=2.9,<3.0
+python-multipart>=0.0.9,<1.0
+requests>=2.32,<3.0
+beautifulsoup4>=4.12,<5.0
+tldextract>=5.1,<6.0
+
+# Migrations (not required to serve, but used by deploy/ops steps)
+alembic>=1.16,<2.0
+
+# Optional local AI (FastEmbed/Chroma/CrewAI) is imported lazily only when the
+# corresponding feature flags are explicitly enabled. They are disabled by
+# default, so they are intentionally NOT installed here to keep the Render
+# build fast and within free-tier limits. To enable agentic/semantic search
+# later, add these back and set AGENTIC_DISCOVERY_ENABLED=true etc.

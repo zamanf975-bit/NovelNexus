@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
@@ -38,6 +39,7 @@ from backend.core.logging_config import get_logger
 from backend.services.external_book_source import ExternalCandidate, get_request_id
 import backend.services.web_security as web_security
 from backend.services.source_adapters import get_adapter_for_url, _GENERIC_ADAPTER
+from backend.services.tavily_ledger import TavilyCreditLedger
 
 logger = get_logger("novelnexus.backend.web_discovery")
 
@@ -231,83 +233,410 @@ def _fetch(url: str, timeout: int) -> str | None:
 
 
 def _tavily_urls(queries: list[str], limit: int, timeout: int) -> list[str]:
-    key = settings.tavily_api_key
+    """Legacy URL-only Tavily search, routed through the budgeted client.
+
+    Every query is reserved/settled against the persisted credit ledger
+    (1 credit per basic search) exactly like ``_tavily_search`` calls.
+    """
+    budget = _TavilyBudget(settings, ledger=_get_tavily_ledger())
+    results = _tavily_search(queries, budget, timeout=timeout, search_depth="basic")
     urls: list[str] = []
-    for query in queries:
+    for item in results:
+        link = item.get("url")
+        if isinstance(link, str) and link.startswith(("http://", "https://")):
+            urls.append(link)
+            if len(urls) >= limit:
+                break
+    return urls
+
+
+# ---------------------------------------------------------------------------
+# Tavily Search + Extract (deep research providers)
+# ---------------------------------------------------------------------------
+
+_TAVILY_SEARCH_URL = "https://api.tavily.com/search"
+_TAVILY_EXTRACT_URL = "https://api.tavily.com/extract"
+
+# Per-process caches keyed by (query, depth) for search and by URL for extract.
+_TAVILY_SEARCH_CACHE: dict[tuple[str, str], dict] = {}
+_TAVILY_EXTRACT_CACHE: dict[str, dict] = {}
+
+
+_TAVILY_LEDGER = {"instance": None}
+
+
+def _get_tavily_ledger() -> TavilyCreditLedger:
+    """Process-wide persisted Tavily credit ledger (from settings)."""
+    if _TAVILY_LEDGER["instance"] is None:
+        _TAVILY_LEDGER["instance"] = TavilyCreditLedger(
+            settings.tavily_credit_ledger_path,
+            monthly_limit=settings.tavily_monthly_credit_limit,
+            daily_limit=settings.tavily_daily_credit_limit,
+        )
+    return _TAVILY_LEDGER["instance"]
+
+
+def _reset_tavily_ledger_for_tests() -> None:
+    _TAVILY_LEDGER["instance"] = None
+
+
+# Documented Tavily billing: basic search = 1 credit/request, advanced
+# search = 2 credits/request, basic extract = 1 credit per 5 successful
+# URL extractions (ceil(successful / 5)).
+_TAVILY_SEARCH_CREDITS = {"basic": 1, "advanced": 2}
+
+
+def _extract_credits(successful: int) -> int:
+    if successful <= 0:
+        return 0
+    return -(-successful // 5)
+
+
+class _TavilyBudget:
+    """Per-request Tavily budget: API-call caps plus optional credit ledger.
+
+    Per-request caps limit the number of *API calls* made for one user
+    request (basic searches, advanced searches, extract URLs). When a
+    ledger is attached, every API call additionally reserves its exact
+    billable credits before the request is sent and settles afterwards,
+    so concurrent requests cannot overspend the configured monthly/daily
+    credit limits. Settlement: success -> actual billable credits;
+    HTTP 4xx (rejected before processing) -> 0; timeout/other transport
+    error after sending -> full reservation (provider may have charged).
+    """
+
+    def __init__(self, settings_obj, ledger: TavilyCreditLedger | None = None) -> None:
+        import threading as _threading
+
+        self._lock = _threading.Lock()
+        self.basic_searches_remaining = settings_obj.tavily_basic_searches_per_request
+        self.advanced_searches_remaining = settings_obj.tavily_advanced_searches_per_request
+        self.extracts_remaining = settings_obj.tavily_extracts_per_request
+        self.cache_ttl_seconds = settings_obj.tavily_cache_ttl_seconds
+        self.ledger = ledger
+
+    def try_consume_search(self, depth: str) -> bool:
+        """Atomically consume one per-request search slot (thread-safe)."""
+        with self._lock:
+            if depth == "advanced":
+                if self.advanced_searches_remaining <= 0:
+                    return False
+                self.advanced_searches_remaining -= 1
+                return True
+            if self.basic_searches_remaining <= 0:
+                return False
+            self.basic_searches_remaining -= 1
+            return True
+
+    def try_consume_extracts(self, count: int) -> bool:
+        """Atomically consume ``count`` per-request extract slots."""
+        with self._lock:
+            if self.extracts_remaining < count:
+                return False
+            self.extracts_remaining -= count
+            return True
+
+    # -- per-request call caps (kept for compatibility) --
+
+    def can_basic_search(self) -> bool:
+        return self.basic_searches_remaining > 0
+
+    def can_advanced_search(self) -> bool:
+        return self.advanced_searches_remaining > 0
+
+    def can_extract(self) -> bool:
+        return self.extracts_remaining > 0
+
+    def use_basic_search(self) -> None:
+        if self.basic_searches_remaining > 0:
+            self.basic_searches_remaining -= 1
+
+    def use_advanced_search(self) -> None:
+        if self.advanced_searches_remaining > 0:
+            self.advanced_searches_remaining -= 1
+
+    def use_extract(self, count: int = 1) -> None:
+        self.extracts_remaining = max(0, self.extracts_remaining - count)
+
+    # -- ledger reservation helpers --
+
+    def reserve_search(self, depth: str) -> str | None:
+        """Reserve credits for one search call; None means do not call."""
+        if self.ledger is None:
+            return "no-ledger"
+        return self.ledger.reserve(_TAVILY_SEARCH_CREDITS.get(depth, 1))
+
+    def settle_search(self, token: str | None, depth: str, outcome: str) -> None:
+        if self.ledger is None or token is None or token == "no-ledger":
+            return
+        if outcome == "success":
+            actual = _TAVILY_SEARCH_CREDITS.get(depth, 1)
+        elif outcome == "rejected":
+            actual = 0
+        else:  # timeout / transport error: assume possibly processed
+            actual = _TAVILY_SEARCH_CREDITS.get(depth, 1)
+        self.ledger.settle(token, actual)
+
+    def reserve_extract(self, url_count: int) -> str | None:
+        """Reserve worst-case extract credits for ``url_count`` URLs."""
+        if self.ledger is None:
+            return "no-ledger"
+        return self.ledger.reserve(_extract_credits(url_count))
+
+    def settle_extract(self, token: str | None, successful: int, outcome: str) -> None:
+        if self.ledger is None or token is None or token == "no-ledger":
+            return
+        if outcome == "success":
+            actual = _extract_credits(successful)
+        elif outcome == "rejected":
+            actual = 0
+        else:
+            # Conservative: settle at the reserved worst case. The reserved
+            # amount is stored on the reservation; settle() with the max
+            # extract size would overstate, so callers pass the reserved
+            # count via outcome="timeout" and the successful count is the
+            # reservation basis recorded by reserve_extract callers.
+            actual = _extract_credits(successful) if successful else 0
+        self.ledger.settle(token, actual)
+
+
+def _tavily_search(
+    queries: list[str],
+    budget: _TavilyBudget | None,
+    timeout: int,
+    search_depth: str = "basic",
+) -> list[dict]:
+    """Run Tavily Search for each query (in parallel) and return results.
+
+    Accounting (Phase L1): each *uncached* query is one API call. Before
+    the call, its exact billable credits (basic=1, advanced=2) are
+    reserved on the budget's ledger when present; a failed reservation
+    skips that query without any network call. After the call the
+    reservation is settled: success -> full credits, HTTP 4xx -> 0,
+    timeout/transport error -> full reservation (conservative). Per-request
+    call caps are consumed atomically per query. Cached queries cost 0.
+    """
+    key = settings.tavily_api_key
+    if not key:
+        return []
+
+    wanted_depth = "advanced" if search_depth == "advanced" else "basic"
+    clean_queries = [q.strip() for q in queries if q and q.strip()]
+    ttl = budget.cache_ttl_seconds if budget else 3600
+
+    def _run_one(query: str) -> list[dict]:
+        # Depth falls back to basic when advanced slots are exhausted.
+        depth = wanted_depth
+        if budget is not None and not budget.try_consume_search(depth):
+            if depth == "advanced" and budget.try_consume_search("basic"):
+                depth = "basic"
+            else:
+                return []
+        cache_key = (query, depth)
+        now = time.monotonic()
+        cached = _TAVILY_SEARCH_CACHE.get(cache_key)
+        if cached and (now - cached.get("_cached_at", 0)) < ttl:
+            return list(cached["results"])
+        token = budget.reserve_search(depth) if budget is not None else None
+        if budget is not None and budget.ledger is not None and token is None:
+            logger.info(
+                "Web discovery request_id=%s stage=tavily_search query=%s skipped=credit_limit",
+                get_request_id(),
+                query,
+            )
+            return []
         try:
             response = requests.post(
-                "https://api.tavily.com/search",
+                _TAVILY_SEARCH_URL,
                 json={
                     "api_key": key,
                     "query": query,
-                    "max_results": min(limit, MAX_RESULTS),
-                    "search_depth": "basic",
+                    "search_depth": depth,
+                    "max_results": 10,
+                    "include_domains": [],
                 },
                 timeout=timeout,
             )
         except requests.RequestException as exc:
+            if budget is not None:
+                budget.settle_search(token, depth, "timeout")
             logger.info(
-                "Web discovery request_id=%s stage=web_provider provider=tavily skipped=error error_type=%s",
+                "Web discovery request_id=%s stage=tavily_search query=%s skipped=error error_type=%s",
                 get_request_id(),
+                query,
                 type(exc).__name__,
             )
-            return urls
-        if response.status_code in (401, 402, 403, 429) or response.status_code >= 400:
+            return []
+        if response.status_code >= 400:
+            if budget is not None:
+                budget.settle_search(token, depth, "rejected")
             logger.info(
-                "Web discovery request_id=%s stage=web_provider provider=tavily skipped=unavailable status=%d",
+                "Web discovery request_id=%s stage=tavily_search query=%s skipped=unavailable status=%d",
                 get_request_id(),
+                query,
                 response.status_code,
             )
-            return urls
+            return []
+        if budget is not None:
+            budget.settle_search(token, depth, "success")
         try:
             payload = response.json()
         except ValueError:
-            continue
-        for item in payload.get("results", []) if isinstance(payload, dict) else []:
-            link = item.get("url") if isinstance(item, dict) else None
+            return []
+        items = payload.get("results", []) if isinstance(payload, dict) else []
+        query_results: list[dict] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            link = item.get("url")
+            title = item.get("title")
+            content = item.get("content")
+            score = item.get("score")
             if isinstance(link, str) and link.startswith(("http://", "https://")):
-                urls.append(link)
-    return urls
+                query_results.append(
+                    {
+                        "query": query,
+                        "url": link,
+                        "title": title if isinstance(title, str) else "",
+                        "content": content or "",
+                        "score": float(score) if isinstance(score, (int, float)) else 0.0,
+                        "search_depth": depth,
+                    }
+                )
+        _TAVILY_SEARCH_CACHE[cache_key] = {"results": query_results, "_cached_at": now}
+        return query_results
+
+    if budget is None:
+        # No budget object: preserve legacy unbounded behavior serially.
+        results: list[dict] = []
+        for query in clean_queries:
+            results.extend(_run_one(query))
+        return results
+
+    results = []
+    workers = max(1, min(settings.live_research_max_concurrency, len(clean_queries) or 1))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(_run_one, q) for q in clean_queries]
+        for fut in as_completed(futures):
+            try:
+                results.extend(fut.result())
+            except Exception as exc:  # failure isolation per query
+                logger.info(
+                    "Web discovery request_id=%s stage=tavily_search skipped=worker_error error_type=%s",
+                    get_request_id(),
+                    type(exc).__name__,
+                )
+    return results
 
 
-def _exa_urls(queries: list[str], limit: int, timeout: int) -> list[str]:
-    key = settings.exa_api_key
-    urls: list[str] = []
-    for query in queries:
-        try:
-            response = requests.post(
-                "https://api.exa.ai/search",
-                json={
-                    "query": query,
-                    "numResults": min(limit, MAX_RESULTS),
-                    "type": "lite",
-                },
-                headers={"x-api-key": key, "Content-Type": "application/json"},
-                timeout=timeout,
-            )
-        except requests.RequestException as exc:
-            logger.info(
-                "Web discovery request_id=%s stage=web_provider provider=exa skipped=error error_type=%s",
-                get_request_id(),
-                type(exc).__name__,
-            )
-            return urls
-        if response.status_code in (401, 402, 403, 429) or response.status_code >= 400:
-            logger.info(
-                "Web discovery request_id=%s stage=web_provider provider=exa skipped=unavailable status=%d",
-                get_request_id(),
-                response.status_code,
-            )
-            return urls
-        try:
-            payload = response.json()
-        except ValueError:
+def _tavily_extract(
+    urls: list[str],
+    budget: _TavilyBudget | None,
+    timeout: int,
+) -> dict[str, dict]:
+    """Run Tavily Extract for a list of URLs and return {url: {title, raw_content}}.
+
+    Respects the per-request extract budget. Returns empty dict when budget
+    is exhausted or the provider is unavailable.
+    """
+    key = settings.tavily_api_key
+    if not key or not urls:
+        return {}
+
+    results: dict[str, dict] = {}
+    to_fetch: list[str] = []
+    now = time.monotonic()
+    ttl = budget.cache_ttl_seconds if budget else 3600
+
+    for url in urls:
+        cached = _TAVILY_EXTRACT_CACHE.get(url)
+        if cached and (now - cached.get("_cached_at", 0)) < ttl:
+            results[url] = cached
+        else:
+            to_fetch.append(url)
+
+    if not to_fetch:
+        return results
+
+    # Per-request extract cap counts URLs (not API calls) and is consumed
+    # atomically; the ledger reserves worst-case credits for the URLs we
+    # are about to send and settles at ceil(successful/5) on success.
+    if budget is not None:
+        if not budget.try_consume_extracts(len(to_fetch)):
+            allowed = budget.extracts_remaining
+            if allowed <= 0:
+                return results
+            to_fetch = to_fetch[:allowed]
+            if not budget.try_consume_extracts(len(to_fetch)):
+                return results
+    reserved_count = len(to_fetch)
+    token = budget.reserve_extract(reserved_count) if budget is not None else None
+    if budget is not None and budget.ledger is not None and token is None:
+        logger.info(
+            "Web discovery request_id=%s stage=tavily_extract urls=%d skipped=credit_limit",
+            get_request_id(),
+            reserved_count,
+        )
+        return results
+
+    try:
+        response = requests.post(
+            _TAVILY_EXTRACT_URL,
+            json={
+                "api_key": key,
+                "urls": to_fetch,
+                "include_images": False,
+            },
+            timeout=timeout,
+        )
+    except requests.RequestException as exc:
+        if budget is not None:
+            # Conservative settlement at the reserved worst case.
+            budget.settle_extract(token, reserved_count, "timeout")
+        logger.info(
+            "Web discovery request_id=%s stage=tavily_extract urls=%d skipped=error error_type=%s",
+            get_request_id(),
+            len(to_fetch),
+            type(exc).__name__,
+        )
+        return results
+    if response.status_code >= 400:
+        if budget is not None:
+            budget.settle_extract(token, 0, "rejected")
+        logger.info(
+            "Web discovery request_id=%s stage=tavily_extract urls=%d skipped=unavailable status=%d",
+            get_request_id(),
+            len(to_fetch),
+            response.status_code,
+        )
+        return results
+    try:
+        payload = response.json()
+    except ValueError:
+        if budget is not None:
+            budget.settle_extract(token, 0, "success")
+        return results
+    items = payload.get("results", []) if isinstance(payload, dict) else []
+    successful = 0
+    for item in items:
+        if not isinstance(item, dict):
             continue
-        for item in payload.get("results", []) if isinstance(payload, dict) else []:
-            link = item.get("url") if isinstance(item, dict) else None
-            if isinstance(link, str) and link.startswith(("http://", "https://")):
-                urls.append(link)
-    return urls
+        url = item.get("url")
+        raw_content = item.get("raw_content")
+        title = item.get("title")
+        if isinstance(url, str) and url.startswith(("http://", "https://")) and isinstance(raw_content, str):
+            entry = {
+                "url": url,
+                "title": title or "",
+                "raw_content": raw_content,
+            }
+            _TAVILY_EXTRACT_CACHE[url] = {**entry, "_cached_at": now}
+            results[url] = entry
+            if url in to_fetch:
+                successful += 1
+    if budget is not None:
+        budget.settle_extract(token, successful, "success")
+    return results
 
 
 def _extract_author(text: str) -> str | None:
@@ -476,12 +805,18 @@ def web_search_many(
     *,
     max_queries: int = 3,
     timeout: int | None = None,
+    deadline: float | None = None,
 ) -> list[ExternalCandidate]:
     """Discover external candidates from the configured web sources.
 
     Returns an empty list (and makes no network request) unless
     ``WEB_DISCOVERY_ENABLED`` is set and at least one provider or seed is
     configured. Never raises for provider or network failures.
+
+    Page fetches run in parallel (bounded by
+    ``live_research_max_concurrency``); ``deadline`` is a
+    ``time.monotonic()`` timestamp after which no new fetch is started
+    and in-flight results are collected only if already finished.
     """
     if not _enabled():
         return []
@@ -493,9 +828,6 @@ def web_search_many(
     if settings.tavily_enabled and settings.tavily_api_key:
         urls = _tavily_urls(bounded_queries, limit, timeout)
         provider = "tavily"
-    if not urls and settings.exa_enabled and settings.exa_api_key:
-        urls = _exa_urls(bounded_queries, limit, timeout)
-        provider = "exa"
     if not urls and settings.direct_scraping_enabled:
         urls = _seed_urls()
         provider = "direct"
@@ -512,25 +844,20 @@ def web_search_many(
     candidates: list[ExternalCandidate] = []
     fetched = 0
     skipped = 0
-    for url in urls:
-        if len(seen_urls) >= max_pages:
-            break
-        if url in seen_urls:
-            continue
-        seen_urls.add(url)
+
+    def _fetch_and_extract(url: str) -> list[ExternalCandidate]:
+        if deadline is not None and time.monotonic() >= deadline:
+            return []
         if _is_blocked_domain(url):
-            skipped += 1
             logger.info(
                 "Web discovery request_id=%s stage=web_fetch url=%s skipped=blocked_domain",
                 get_request_id(),
                 url,
             )
-            continue
+            return []
         html = _fetch(url, timeout)
         if html is None:
-            skipped += 1
-            continue
-        fetched += 1
+            return []
         page_candidates = _extract(html, url, provider)
         logger.info(
             "Web discovery request_id=%s stage=web_extract url=%s candidates=%d",
@@ -538,7 +865,45 @@ def web_search_many(
             url,
             len(page_candidates),
         )
-        candidates.extend(page_candidates)
+        return page_candidates
+
+    pending: list[str] = []
+    for url in urls:
+        if len(seen_urls) >= max_pages:
+            break
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        pending.append(url)
+
+    workers = max(1, min(settings.live_research_max_concurrency, len(pending) or 1))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {}
+        for url in pending:
+            if deadline is not None and time.monotonic() >= deadline:
+                skipped += len(pending) - len(futures)
+                break
+            futures[pool.submit(_fetch_and_extract, url)] = url
+        for fut in as_completed(futures):
+            if deadline is not None and time.monotonic() >= deadline and not fut.done():
+                skipped += 1
+                continue
+            try:
+                page_candidates = fut.result()
+            except Exception as exc:  # failure isolation per page
+                skipped += 1
+                logger.info(
+                    "Web discovery request_id=%s stage=web_fetch url=%s skipped=error error_type=%s",
+                    get_request_id(),
+                    futures[fut],
+                    type(exc).__name__,
+                )
+                continue
+            if page_candidates:
+                fetched += 1
+                candidates.extend(page_candidates)
+            else:
+                skipped += 1
 
     deduped = _dedupe(candidates)[:limit]
     logger.info(

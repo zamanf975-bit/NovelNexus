@@ -28,7 +28,10 @@ def test_scoring_returns_normalized_preference_matches_and_evidence():
         },
     )
 
-    assert result.score == 78.12
+    # 81.25 under the Phase L2.1 weights (genres 0.30, themes 0.40, tones
+    # 0.10): (0.30*1/2 + 0.40*1 + 0.10*1) / 0.80 = 0.8125. Was 78.12 under the
+    # previous 0.35/0.35 genre/theme split.
+    assert result.score == 81.25
     assert result.matching_genres == ("Fantasy",)
     assert result.matching_preferences == (
         "preferred genre: Fantasy",
@@ -38,7 +41,7 @@ def test_scoring_returns_normalized_preference_matches_and_evidence():
     assert result.avoided_matches == ()
 
 
-def test_scoring_penalizes_explicit_avoided_content():
+def test_scoring_rejects_explicit_avoided_content():
     book = SimpleNamespace(title="Dark Fantasy", description="Graphic violence throughout.")
 
     result = score_book(
@@ -47,7 +50,11 @@ def test_scoring_penalizes_explicit_avoided_content():
         {"content_to_avoid": ["graphic violence", "body horror"]},
     )
 
-    assert result.score == 85.0
+    # Hard constraint: a violating candidate scores 0 and must be excluded,
+    # never merely penalized into still being recommendable.
+    assert result.score == 0.0
+    assert result.positive_score == 0.0
+    assert result.matching_preferences == ()
     assert result.avoided_matches == ("graphic violence",)
 
 
@@ -125,7 +132,7 @@ def test_tone_pacing_and_length_metadata_match_structured_preferences():
     assert all("metadata" in evidence for evidence in result.matching_evidence)
 
 
-def test_avoided_structured_tag_is_penalized_once():
+def test_avoided_structured_tag_rejects_candidate():
     book = SimpleNamespace(
         title="Fantasy Adventure",
         description="Contains graphic violence.",
@@ -138,7 +145,7 @@ def test_avoided_structured_tag_is_penalized_once():
         ["Fantasy"],
         {"content_to_avoid": ["graphic violence"]},
     )
-    assert result.score == 70
+    assert result.score == 0.0
     assert result.avoided_matches == ("graphic violence",)
 
 
@@ -194,14 +201,12 @@ def test_recommendations_are_authenticated_ranked_and_exclude_own_library(
 
     response = client.get("/recommendations/?limit=2", headers=auth_headers)
 
+    # The graphic-violence candidate is hard-rejected, so fewer than the
+    # requested limit results are returned rather than filling the list.
     assert response.status_code == 200
     results = response.json()
-    assert len(results) == 2
-    assert [item["book"]["id"] for item in results] == [
-        candidate.json()["id"],
-        avoid_match.json()["id"],
-    ]
-    assert results[0]["score"] > results[1]["score"]
+    assert len(results) == 1
+    assert [item["book"]["id"] for item in results] == [candidate.json()["id"]]
     assert "preferred genre: Fantasy" in results[0]["matching_preferences"]
     assert "found family" in results[0]["explanation"]
     assert results[0]["book"]["status"] is None

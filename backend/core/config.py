@@ -13,12 +13,18 @@ class Settings(BaseSettings):
     db_port: int = 3306
     db_name: str = "novelnexus_db"
     db_user: str = "novelnexus_app"
-    db_password: str
+    db_password: str = ""
 
     # JWT configuration
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+
+    # Comma-separated browser origins allowed to call this API from a
+    # browser (Phase N1: the Next.js frontend is cross-origin, unlike the
+    # server-to-server Streamlit frontend). Production must list the
+    # deployed frontend origin(s), e.g. https://your-app.vercel.app.
+    cors_allow_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # Google Sign-In (OpenID Connect). The client secret is used only by the
     # backend (never exposed to the frontend). Redirect URI is for the OAuth
@@ -68,8 +74,30 @@ class Settings(BaseSettings):
     direct_scraping_enabled: bool = False
     tavily_enabled: bool = False
     tavily_api_key: str = ""
-    exa_enabled: bool = False
-    exa_api_key: str = ""
+    # Tavily per-request budget (maximum starting limits, not mandatory usage).
+    tavily_basic_searches_per_request: int = 4
+    tavily_advanced_searches_per_request: int = 2
+    tavily_extracts_per_request: int = 8
+    tavily_cache_ttl_seconds: int = 3600
+    # Persisted Tavily credit ledger (Phase L1). Free Researcher tier is
+    # 1,000 credits/month; the monthly cap below must stay <= that unless the
+    # account tier changes. Reservations are counted per actual API call and
+    # settled against documented Tavily billing rules. Disabled-by-default
+    # feature flags mean no live calls happen until explicitly enabled.
+    tavily_monthly_credit_limit: int = 1000
+    tavily_daily_credit_limit: int = 150
+    tavily_credit_ledger_path: str = "data/tavily_credit_usage.json"
+    # Deterministic live-research orchestrator (Phase L1). OFF by default:
+    # enabling it makes /recommendations/search run catalog + Open Library +
+    # Tavily retrieval in parallel within the deadline budgets below. Tavily
+    # additionally requires tavily_enabled and a configured API key.
+    live_research_enabled: bool = False
+    live_research_llm_enabled: bool = False
+    live_research_soft_deadline_seconds: float = 25.0
+    live_research_hard_deadline_seconds: float = 45.0
+    live_research_max_concurrency: int = 4
+    openrouter_api_key: str = ""
+    openrouter_model: str = "openrouter/free"
     # Comma-separated seed URLs for direct (search-free) discovery. Empty by
     # default so no network request is made until the user configures sources.
     web_discovery_seed_urls: str = ""
