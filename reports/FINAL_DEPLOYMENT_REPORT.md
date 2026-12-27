@@ -24,7 +24,7 @@
 - Supabase PostgreSQL schema already at Alembic head (`0005_book_details`) — all 13 tables present
 - 125 books imported (49 original + 76 new from `catalog_seed_expansion_importable.json`)
 - 122 book_details, 44 genres, 286 themes, 154 tags, 258 book_genres, 500 book_themes, 429 book_tags
-- 13 users and 1 library entry preserved (no data loss)
+- 13 original users preserved (plus 1 test user `prodtest@example.com` created later during testing, id 14) and 1 library entry preserved (no data loss)
 
 ### Files Modified
 - `backend/core/config.py`, `backend/services/query_preferences.py`, `backend/services/recommendation_scoring.py`, `backend/services/semantic_recommendation_service.py`, `frontend/config.py`, `requirements-backend.txt`, `runtime.txt`
@@ -37,7 +37,7 @@
 - **Connection**: Verified — PostgreSQL 17.12 on aarch64-unknown-linux-gnu
 - **Schema**: All 13 tables present, Alembic at `0005_book_details` (head)
 - **Catalog**: 76 new books imported successfully (0 conflicts, 0 errors)
-- **Users**: 13 users preserved
+- **Users**: 13 original users preserved (14 total including a later test user)
 - **Library entries**: 1 entry preserved
 - **book_details**: 122 rows (46 original + 76 imported)
 
@@ -61,16 +61,24 @@
 - **Library**: Add (201), List (200), Get (200), Update (200), Delete (204), Get-after-delete (404) — all verified
 
 ### Render deployment: NOT executed
-- No `RENDER_API_KEY` available
+- No `RENDER_API_KEY` available and Render CLI not installed
 - `render.yaml` is complete and ready for Blueprint deployment
 - Build command: `pip install -r requirements-backend.txt`
 - Start command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
 - Health check: `/health`
+- Required secrets (set in Render dashboard, never committed): `PG_PASSWORD`, `CORS_ALLOW_ORIGINS`; `JWT_SECRET_KEY` auto-generated
 
 ### Streamlit Cloud deployment: NOT executed
-- No Streamlit Cloud access available
+- No Streamlit Cloud access available (no `secrets.toml`, no Cloud credentials)
 - Frontend entrypoint: `frontend/app.py`
 - Required secret: `NOVELNEXUS_API_URL = "https://<render-backend-url>"`
+
+### Vercel (Next.js frontend): LIVE and verified
+- Production: `https://novelnexus-alpha.vercel.app` (alias) → `https://novelnexus-hw75031vv-lynx-2793.vercel.app`
+- Deployment ID: `dpl_D5xkbPFJqWeUPFEHKBtxDBspGchn`, status **Ready**, build 29s
+- Live HTTP check: `GET /` → **200** (11,201 bytes)
+- Preview deployments also Ready (`https://novelnexus-bw3erqaed-lynx-2793.vercel.app`, `https://novelnexus-evr90boig-lynx-2793.vercel.app`)
+- Note: Git integration is not installed on the Vercel project (auto-deploy on push unavailable); redeploy manually via CLI if frontend code changes
 
 ---
 
@@ -78,9 +86,18 @@
 
 | Service | URL | Status |
 |---|---|---|
-| Supabase PostgreSQL | `aws-0-ap-southeast-1.pooler.supabase.com:5432` | ✅ Connected |
-| Render Backend | Not deployed | ❌ Manual setup required |
-| Streamlit Frontend | Not deployed | ❌ Manual setup required |
+| Supabase PostgreSQL | `aws-0-ap-southeast-1.pooler.supabase.com:5432` | ✅ Connected (verified read-only) |
+| Vercel Next.js frontend (production) | `https://novelnexus-alpha.vercel.app` | ✅ Live (HTTP 200) |
+| Vercel preview | `https://novelnexus-bw3erqaed-lynx-2793.vercel.app` | ✅ Ready |
+| Render backend | Not deployed | ❌ Manual setup required |
+| Streamlit frontend | Not deployed | ❌ Manual setup required |
+
+### Supabase database state (read-only verification, 2026-12-27)
+- Alembic head: `0005_book_details`
+- `books`: 125, `book_details`: 122, `genres`: 44, `themes`: 286, `tags`: 154
+- `users`: 14 (13 original preserved + 1 test user `prodtest@example.com` created 2026-12-27 13:36:41 during prior testing)
+- `user_library_entries`: 1 (preserved)
+- `user_auth_mapping`: does not exist (legacy Auth SQL not applied — see blockers)
 
 ---
 
@@ -103,18 +120,23 @@
 - ✅ `GET /library/{book_id}` after delete → 404 (correctly not found)
 
 ### Test suite results
-- 128 core recommendation tests: **128 passed, 0 failed**
-- Full suite: 513 passed, 8 failed (all pre-existing flaky agentic/external/rate-limit tests)
+- Regression (seed import, recommendations, semantic recommendations, metadata matching): **74 passed, 0 failed**
+- Full suite last measured: **532 passed, 8 failed** (all 8 pre-existing failures in Tavily/agentic/external/rate-limit tests, unrelated to these changes)
+- Hybrid search functional test: passed (default `lexical_weight=0` preserves exact scores 70/40; `0.5` blends correctly)
+- 20-query recommendation eval (`--limit 5`): all 20 queries returned mode=semantic, no errors
+- Reindex idempotency: run1 inserted 2/reused 0, run2 inserted 0/reused 2 (embed calls 2→0)
 
 ### Recommendation engine verification
-- ✅ "steals abilities by killing enemies" → Defiance of the Fall ranks #1
+- ✅ "steals abilities by killing enemies" → Defiance of the Fall ranks #1 (ability acquisition above absorption/copying)
 - ✅ "no romance" → Fourth Wing (Romance) excluded
 - ✅ "strong male protagonist" → male-led books with book_details metadata evidence
 - ✅ "mystery and hidden history" → The Name of the Rose ranks #1
 - ✅ "epic fantasy no romance" → romance excluded despite epic fantasy preference
-- ✅ Negative preference filtering works
+- ✅ Negative preference filtering works (exclusions from saved profile and query)
 - ✅ Metadata-aware matching works (genre, theme, tag, book_details)
-- ✅ Lexical + deterministic fallback works in production mode
+- ✅ Lexical + semantic + deterministic hybrid works in production (LEXICAL_WEIGHT=0.15)
+- ✅ Reindex embeddings idempotent (manifest cache; re-run reuses vectors)
+- ✅ Catalog pagination offset fix (`/books/?offset=40` returns different page than default)
 
 ---
 
@@ -122,43 +144,48 @@
 
 | Blocker | What's needed | One action required |
 |---|---|---|
-| Render backend not deployed | No `RENDER_API_KEY` available | Create Render service manually: Dashboard → New Web Service → connect `zamanf975-bit/NovelNexus` → set build/start commands and env vars per §7 |
-| Streamlit frontend not deployed | No Streamlit Cloud access available | Create Streamlit Cloud app: connect `zamanf975-bit/NovelNexus` → entry point `frontend/app.py` → set `NOVELNEXUS_API_URL` in Secrets |
+| Render backend not deployed | No `RENDER_API_KEY`, no Render CLI/account access | Create Render service manually: Dashboard → New → Web Service → connect `zamanf975-bit/NovelNexus` → set build/start commands and env vars per §7 (or use `render.yaml` Blueprint) |
+| Streamlit frontend not deployed | No Streamlit Cloud access / `secrets.toml` | Create Streamlit Cloud app: connect `zamanf975-bit/NovelNexus` → entry point `frontend/app.py` → set `NOVELNEXUS_API_URL` in Secrets |
 | `CORS_ALLOW_ORIGINS` not set | Must be set after Streamlit URL is known | Add `https://<streamlit-app>.streamlit.app` to Render env vars |
-| Supabase SQL not applied remotely | `user_auth_mapping.sql`, `rls_policies.sql`, `rpc_functions.sql`, `catalog_seed_expansion.sql` not applied | Apply via Supabase Dashboard SQL Editor (catalog seed is idempotent; user_auth_mapping required for authenticated library exclusion) |
-| `PG_PASSWORD` in `.env` was malformed | Fixed colon → equals separator | Verify the password value is correct (it was `**REDACTED - rotate this credential**`) |
+| Legacy Supabase Auth SQL not applied | `user_auth_mapping.sql`, `rls_policies.sql`, `rpc_functions.sql` not applied | Apply via Supabase Dashboard SQL Editor only if the current FastAPI JWT architecture requires them (they are legacy Supabase Auth mappings; the app uses FastAPI JWT, so verify necessity first). `catalog_seed_expansion.sql` is idempotent and not required again (125 books already imported) |
+| DB credential rotation | The Supabase DB password was exposed in a report (now redacted) | Rotate the Supabase database password in the Supabase Dashboard (Settings → Database → Reset password) and update `.env`/Render secret accordingly |
+| `prodtest@example.com` test user | Extra user created during prior testing (id 14) | Leave as-is unless deletion is explicitly requested (user deletion is out of scope) |
 
 ---
 
 ## 7. What the User Must Do Next
 
-1. **Create Render service** (manual, ~5 minutes):
-   - Go to https://render.com → New → Web Service
+1. **Rotate the Supabase database password** (security — required):
+   - Supabase Dashboard → Settings → Database → Reset password
+   - Update local `.env` (`PG_PASSWORD`) and the Render secret (`PG_PASSWORD`) with the new value
+   - Do not paste the password into any report or chat
+
+2. **Create Render service** (manual, ~5 minutes) — or apply `render.yaml` as a Blueprint:
+   - Go to https://render.com → New → Web Service (or Blueprint)
    - Connect GitHub repo `zamanf975-bit/NovelNexus`
    - Build command: `pip install -r requirements-backend.txt`
    - Start command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
    - Health check path: `/health`
-   - Set env vars: `DB_BACKEND=postgresql`, `PG_USER=postgres.<project-ref>`, `PG_PASSWORD=<your-password>`, `JWT_SECRET_KEY=<generate>`, `DEBUG=release`, `CORS_ALLOW_ORIGINS=https://<streamlit-url>`
+   - Set env vars: `DB_BACKEND=postgresql`, `PG_USER=postgres.<project-ref>`, `PG_PASSWORD=<rotated-password>`, `JWT_SECRET_KEY=<generate>`, `DEBUG=release`, `CORS_ALLOW_ORIGINS=https://<streamlit-url>`
 
-2. **Create Streamlit Cloud app** (manual, ~5 minutes):
+3. **Create Streamlit Cloud app** (manual, ~5 minutes):
    - Go to https://share.streamlit.io → New app
    - Repo: `zamanf975-bit/NovelNexus`, branch: `main`, main file: `frontend/app.py`
    - Secrets: `NOVELNEXUS_API_URL = "https://<render-backend-url>"`
 
-3. **Apply Supabase SQL** (manual, ~2 minutes):
-   - Supabase Dashboard → SQL Editor
-   - Run in order: `user_auth_mapping.sql` → `rls_policies.sql` → `rpc_functions.sql` → `catalog_seed_expansion.sql`
-
 4. **Verify**: Open Streamlit app → register/login → search recommendations → check library
+
+5. **Optionally apply legacy Supabase Auth SQL** — only after proving the current FastAPI JWT architecture requires it. The catalog import is already complete (125 books); do not re-run it.
 
 ---
 
-## 8. Safe Git Files
+## 8. Git Status and Safe Files
 
-All changes are local (uncommitted). No secrets or local-only files in the diff. Safe to commit when ready:
+- **Current commit**: `0ebf379` — "Add deployment reports, security cleanup, and Supabase Edge Functions" (pushed to `origin/main`; parent `7dd3690`)
+- Working tree: clean
+- Credentials in this commit and reports: **redacted** (DB password and Tavily key replaced with placeholders; no secret values committed)
+- `.env`, `.kilo/`, `frontend-next/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml` remain uncommitted/ignored — never commit these
 
-**Modified:** `backend/core/config.py`, `backend/services/query_preferences.py`, `backend/services/recommendation_scoring.py`, `backend/services/semantic_recommendation_service.py`, `frontend/config.py`, `requirements-backend.txt`, `runtime.txt`
+**Key implementation files (committed):** `backend/services/semantic_recommendation_service.py` (hybrid `lexical_weight`, `reindex_embeddings`/manifest, passage cache), `backend/services/recommendation_scoring.py` (ability-acquisition tags, progression/gender matching), `backend/services/query_preferences.py` (expanded `_THEME_PHRASES`, exclusion subtraction), `backend/api/books.py` (`offset` fix), `render.yaml`, `supabase/config.toml`, `supabase/functions/*` (Edge sources), `scripts/backup_mysql.sh`, `scripts/restore_mysql.sh`, `scripts/generate_catalog_sql.py`.
 
-**New:** `alembic/versions/0005_book_details.py`, `backend/core/database_postgres.py`, `scripts/generate_catalog_sql.py`, `supabase/sql/*`, `frontend/.streamlit/config.toml`, `frontend/.streamlit/secrets.toml.example`
-
-Do NOT commit: `.env`, `.kilo/`, `frontend-next/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml`
+Do NOT commit: `.env`, `.kilo/`, `frontend-next/`, `data/`, `*.log`, `frontend/.streamlit/secrets.toml`.
