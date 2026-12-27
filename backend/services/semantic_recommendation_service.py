@@ -444,6 +444,14 @@ def search_recommendations(
             ),
         }
         provider = embedding_provider or get_embedding_provider()
+        # Try pgvector for book similarities (pre-computed embeddings)
+        similarity_by_book_id = None
+        try:
+            from backend.services.pgvector_search import search_similar_books
+            query_vec = provider.embed([f"query: {query}"])[0]
+            similarity_by_book_id = search_similar_books(query_vec, limit=100)
+        except Exception:
+            similarity_by_book_id = None
         results = rank_books(
             query,
             books,
@@ -451,6 +459,7 @@ def search_recommendations(
             reading_preferences,
             provider,
             limit,
+            similarity_by_book_id=similarity_by_book_id,
             lexical_weight=LEXICAL_WEIGHT,
         )
         return {
@@ -552,3 +561,4 @@ def reindex_embeddings(
 
     reused = len(documents) - inserted
     return {"inserted": inserted, "reused": reused, "total": len(documents), "manifest_path": path}
+

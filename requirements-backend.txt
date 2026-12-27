@@ -34,3 +34,5 @@ alembic>=1.16,<2.0
 # default, so they are intentionally NOT installed here to keep the Render
 # build fast and within free-tier limits. To enable agentic/semantic search
 # later, add these back and set AGENTIC_DISCOVERY_ENABLED=true etc.
+# Semantic search (zero-budget, CPU-only)
+fastembed>=0.9.1,<1.0
