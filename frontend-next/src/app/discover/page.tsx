@@ -11,13 +11,9 @@ import { useAuth } from "@/lib/auth";
 import { splitListInput } from "@/lib/cover";
 import { friendlyError } from "@/lib/errors";
 import {
-  fetchCatalogRecommendations,
-  fetchExcludedBookIds,
-  friendlySupabaseError,
   type RecommendationMode,
   type ScoredBook,
 } from "@/lib/recommendations";
-import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import {
   GENRE_OPTIONS,
   LENGTH_OPTIONS,
@@ -129,56 +125,61 @@ function DiscoverInner() {
       setCatalogLoading(true);
       setCatalogError(null);
       setCatalogNotice(null);
-      setCatalogStage("Checking your reading preferences…");
-      if (!isSupabaseConfigured()) {
-        setCatalog([]);
-        setCatalogMode("browse");
-        setCatalogError(
-          "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to the frontend environment, then redeploy.",
-        );
-        setCatalogLoading(false);
-        setCatalogStage(null);
-        return;
-      }
+      setCatalogStage("Searching the catalog…");
       try {
-        const sb = getSupabaseBrowserClient();
-        if (!sb) throw new Error("Supabase client is unavailable.");
-        const { data: { session } } = await sb.auth.getSession();
-        let excluded = new Set<number>();
-        if (session) {
-          setCatalogStage("Reading your library…");
-          try {
-            excluded = await fetchExcludedBookIds(sb);
-          } catch {
-            setCatalogNotice(
-              "Library exclusion was unavailable for this session, so results may include books you've shelved.",
-            );
-          }
+        const authToken = token ?? undefined;
+        // Build a unified query from text + structured filters
+        const parts = [q.trim()];
+        if (genre !== ALL_GENRES) parts.push(genre);
+        if (theme !== ALL_THEMES) parts.push(theme);
+        if (tone !== ALL_TONE) parts.push(tone);
+        if (pacing !== ALL_PACING) parts.push(pacing);
+        if (length !== ALL_LENGTH) parts.push(length);
+        const query = parts.filter(Boolean).join(" ").trim();
+
+        if (authToken && query) {
+          // Authenticated: use backend personalized search (applies exclusions)
+          const res = await api.searchRecommendations({ query, limit: nlLimit }, authToken);
+          const mapped: ScoredBook[] = (res.recommendations ?? [])
+            .filter((r) => r.book)
+            .map((r) => ({
+              book: r.book as Book,
+              score: r.score,
+              reasons: (r.explanation || "").split(". ").filter(Boolean),
+              matchedGenres: r.matching_genres ?? [],
+              matchedThemes: r.matching_evidence ?? [],
+            }));
+          setCatalog(mapped);
+          setCatalogMode(res.mode as RecommendationMode);
+        } else {
+          // Guest or browse: use backend catalog endpoint
+          const books = await api.listBooks({
+            q: query || undefined,
+            genre: genre !== ALL_GENRES ? genre : undefined,
+            limit: 50,
+            sort: "asc",
+          });
+          const mapped: ScoredBook[] = books.map((b) => ({
+            book: b,
+            score: 0,
+            reasons: [],
+            matchedGenres: b.genres,
+            matchedThemes: b.themes,
+          }));
+          setCatalog(mapped);
+          setCatalogMode(query ? "filtered" : "browse");
         }
-        setCatalogStage("Matching descriptions, genres and themes…");
-        const result = await fetchCatalogRecommendations({
-          query: q,
-          genre: genre === ALL_GENRES ? null : genre,
-          theme: theme === ALL_THEMES ? null : theme,
-          tone: tone === ALL_TONE ? null : tone,
-          pacing: pacing === ALL_PACING ? null : (pacing as Pacing),
-          length: length === ALL_LENGTH ? null : (length as LengthCategory),
-          excludeBookIds: excluded,
-          supabase: sb,
-        });
-        setCatalog(result.results);
-        setCatalogMode(result.mode);
       } catch (err) {
         setCatalog([]);
         setCatalogMode("browse");
-        setCatalogError(friendlySupabaseError(err));
+        setCatalogError(friendlyError(err));
         setCatalogNotice(null);
       } finally {
         setCatalogLoading(false);
         setCatalogStage(null);
       }
     },
-    [],
+    [token, nlLimit],
   );
 
   useEffect(() => {

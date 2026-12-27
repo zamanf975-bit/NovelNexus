@@ -42,11 +42,17 @@ services:
       - key: CORS_ALLOW_ORIGINS
         sync: false
       # Google OAuth (optional; omit/leave blank to disable Google sign-in)
-      # - key: GOOGLE_CLIENT_ID
-      #   sync: false
-      # - key: GOOGLE_CLIENT_SECRET
-      #   sync: false
-      # - key: GOOGLE_REDIRECT_URI
-      #   value: https://novelnexus-api.onrender.com/auth/google/callback
-      # - key: GOOGLE_FRONTEND_REDIRECT_URI
-      #   value: https://<vercel-app>.vercel.app
+      # To enable Google sign-in, create OAuth 2.0 credentials in Google Cloud Console:
+      #   1. Go to https://console.cloud.google.com/apis/credentials
+      #   2. Create OAuth 2.0 Client ID (Web application)
+      #   3. Authorized redirect URIs: https://novelnexus-api.onrender.com/auth/google/callback
+      #   4. Authorized JavaScript origins: https://novelnexus-alpha.vercel.app
+      # Then set these in the Render dashboard:
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: https://novelnexus-api.onrender.com/auth/google/callback
+      - key: GOOGLE_FRONTEND_REDIRECT_URI
+        value: https://novelnexus-alpha.vercel.app
