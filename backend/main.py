@@ -95,4 +95,3 @@ def database_health():
             status_code=503,
             detail="Database connection unavailable",
         )
- 
