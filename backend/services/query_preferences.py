@@ -136,6 +136,7 @@ _VERB_TOKENS = {
 # Tokens that end a captured noun phrase.
 _NP_STOP_TOKENS = {
     "and",
+    "or",
     "but",
     "with",
     "featuring",
@@ -192,9 +193,12 @@ def _capture_noun_phrases(tokens: list[str], start: int) -> list[str]:
         term = normalize_exclusion_term(" ".join(phrase_tokens)) if phrase_tokens else None
         if term:
             phrases.append(term)
-        if index < len(tokens) and tokens[index] in {",", "and"}:
+        # Comma or conjunction ("and"/"or") separates list items; skip it and continue.
+        if index < len(tokens) and tokens[index] in {",", "and", "or"}:
             index += 1
             if index < len(tokens) and tokens[index] == "and":
+                index += 1
+            if index < len(tokens) and tokens[index] == "or":
                 index += 1
             if (
                 index < len(tokens)
@@ -339,12 +343,16 @@ _THEME_PHRASES: tuple[tuple[str, str], ...] = (
     ("male protagonist", "male protagonist"),
     ("male lead", "male protagonist"),
     ("male main character", "male protagonist"),
+    ("male human protagonist", "male protagonist"),
+    ("human male protagonist", "male protagonist"),
     ("strong male protagonist", "male protagonist"),
     ("strong male lead", "male protagonist"),
     ("male mc", "male protagonist"),
     ("female protagonist", "female protagonist"),
     ("female lead", "female protagonist"),
     ("female main character", "female protagonist"),
+    ("female human protagonist", "female protagonist"),
+    ("human female protagonist", "female protagonist"),
     ("ensemble cast", "ensemble"),
     ("ensemble protagonist", "ensemble"),
     # --- Power progression and advancement systems ---
@@ -422,10 +430,18 @@ def extract_query_positive_preferences(query: str) -> dict:
 
     def _conflicts(value: str) -> bool:
         folded = value.casefold()
-        return any(
-            exclusion == folded or exclusion in folded or folded in exclusion
-            for exclusion in exclusions
-        )
+        # Use word-boundary matching so "male protagonist" does not falsely
+        # conflict with "female protagonist" (where "male" is a substring of
+        # "female"). A conflict requires the full exclusion term to match on
+        # word boundaries, or the value to be a substring on word boundaries.
+        for exclusion in exclusions:
+            if exclusion == folded:
+                return True
+            if re.search(rf"\b{re.escape(exclusion)}\b", folded):
+                return True
+            if re.search(rf"\b{re.escape(folded)}\b", exclusion):
+                return True
+        return False
 
     genres: list[str] = []
     for phrase, value in _GENRE_KEYWORDS:
