@@ -1,22 +1,18 @@
-"""Unified discovery pipeline shared by all three Discover sections.
+"""Unified discovery pipeline shared by all Discover sections.
 
-Single source of truth for candidate retrieval, hard-exclusion filtering,
-and hybrid ranking. Every Discover section (natural-language search,
-personalized recommendations, catalog demo) funnels through this function
-so results are consistent.
+Requirement-aware ranking with hard constraints and evidence states.
 
 Design:
 - Hard exclusions (content_to_avoid) remove candidates entirely.
+- Required mechanics (e.g. potion-based progression, ability absorption)
+  must have verified or possible evidence before a candidate can rank.
 - Positive preferences (gender, species, ability, genres, themes) are
   scoring signals only; unknown metadata is never treated as a confirmed
-  match, but also does not eliminate a candidate.
-- Generic words (family, death, power, fantasy, etc.) are suppressed in
-  lexical and semantic scoring so they cannot inflate relevance.
-- Ability-stealing / copying / absorbing / inheriting matches require
-  verified evidence: either an ability-acquisition tag on the book, or
-  explicit description language (steal/absorb/consume/kill-to-gain
-  abilities/powers/skills). Generic magic, combat, death, or a male
-  protagonist alone never counts as ability-acquisition evidence.
+  match.
+- Generic words (family, death, power, fantasy, etc.) are suppressed so
+  they cannot inflate relevance.
+- Semantic similarity is a supporting signal only, never a substitute
+  for verified required-mechanic evidence.
 """
 
 from __future__ import annotations
@@ -93,11 +89,12 @@ MIN_POSITIVE_SCORE = 1.0
 # Semantic similarity floor for candidates to be considered relevant.
 MIN_SEMANTIC_SIMILARITY = 0.60
 
-# Hybrid weights. Semantic and lexical are retrieval signals; structured
-# metadata matches are evidence signals. Weights sum to 1.0.
-SEMANTIC_WEIGHT = 0.25
-LEXICAL_WEIGHT = 0.20
-STRUCTURED_WEIGHT = 0.55
+# Hybrid weights. Semantic and lexical are supporting signals; structured
+# metadata matches are evidence signals. Semantic weight is deliberately
+# low so generic word overlap cannot carry a ranking.
+SEMANTIC_WEIGHT = 0.15
+LEXICAL_WEIGHT = 0.10
+STRUCTURED_WEIGHT = 0.75
 
 # Score boost for verified mandatory-requirement matches (gender, species,
 # ability acquisition). These are preferences, not hard constraints, so a
@@ -213,6 +210,8 @@ def _extract_query_intent(query: str) -> dict:
       - preferred_gender: str | None  -- "male" | "female" | None (preference)
       - preferred_species: str | None  -- "human" | None (preference)
       - preferred_ability: str | None  -- ability acquisition mechanism (preference)
+      - required_mechanics: list[str]  -- mechanics that require evidence
+      - desired_elements: list[str]  -- desired story elements (soft preference)
       - preferred_genres: list[str]
       - preferred_themes: list[str]
     """
@@ -237,18 +236,89 @@ def _extract_query_intent(query: str) -> dict:
             preferred_ability = mechanism
             break
 
-    # Soft preferences from the lexicon
+    # Required mechanics: mechanics the user explicitly demands evidence for
+    required_mechanics = []
+    _MECHANIC_PHRASES = {
+        "potion-based progression": "potion-crafting",
+        "potion progression": "potion-crafting",
+        "potion-based": "potion-crafting",
+        "potion crafting": "potion-crafting",
+        "potion making": "potion-crafting",
+        "brewing potions": "potion-crafting",
+        "absorb abilities": "ability-absorption",
+        "absorbing powers": "ability-absorption",
+        "absorbs powers": "ability-absorption",
+        "absorb powers": "ability-absorption",
+        "absorb skills": "ability-absorption",
+        "power absorption": "ability-absorption",
+        "steal abilities": "ability-theft",
+        "steals abilities": "ability-theft",
+        "stealing abilities": "ability-theft",
+        "ability theft": "ability-theft",
+        "stolen abilities": "ability-theft",
+        "steal power": "ability-theft",
+        "power stealing": "ability-theft",
+        "steal skills": "ability-theft",
+        "kill to gain": "ability-theft-by-killing",
+        "killing to acquire": "ability-theft-by-killing",
+        "kills to gain": "ability-theft-by-killing",
+        "killing enemies": "ability-theft-by-killing",
+        "kills enemies": "ability-theft-by-killing",
+        "kill for power": "ability-theft-by-killing",
+        "kill enemies": "ability-theft-by-killing",
+        "murder to acquire": "ability-theft-by-killing",
+        "steal by killing": "ability-theft-by-killing",
+        "ability copying": "ability-copying",
+        "copy abilities": "ability-copying",
+        "copies abilities": "ability-copying",
+        "mimic powers": "ability-copying",
+        "mimicking abilities": "ability-copying",
+        "mimicry": "ability-copying",
+        "ability inheritance": "ability-inheritance",
+        "inherit abilities": "ability-inheritance",
+        "inherited powers": "ability-inheritance",
+        "passed down abilities": "ability-inheritance",
+        "inherited abilities": "ability-inheritance",
+        "secret organizations": "secret-organization",
+        "secret organization": "secret-organization",
+        "secret society": "secret-organization",
+        "secret societies": "secret-organization",
+        "hidden history": "hidden-history",
+        "hidden histories": "hidden-history",
+        "concealed history": "hidden-history",
+        "ancient secrets": "hidden-history",
+        "suppressed knowledge": "hidden-history",
+    }
+    for phrase, tag in _MECHANIC_PHRASES.items():
+        if f" {phrase} " in f" {normalized} ":
+            if tag not in required_mechanics:
+                required_mechanics.append(tag)
+
+    # Desired story elements: soft preferences (themes, quality)
     soft_prefs = extract_query_positive_preferences(query)
     preferred_genres = soft_prefs.get("preferred_genres") or []
     preferred_themes = (
         (soft_prefs.get("reading_preferences") or {}).get("preferred_themes") or []
     )
 
+    # Desired elements from theme phrases not already captured as mechanics
+    # or gender preferences (gender is handled separately).
+    _GENDER_TERMS = {
+        "male protagonist", "female protagonist", "ensemble",
+        "ensemble cast", "ensemble protagonist",
+    }
+    desired_elements = []
+    for theme in preferred_themes:
+        if theme not in _GENDER_TERMS:
+            desired_elements.append(theme)
+
     return {
         "exclusions": extract_query_exclusions(query),
         "preferred_gender": preferred_gender,
         "preferred_species": preferred_species,
         "preferred_ability": preferred_ability,
+        "required_mechanics": required_mechanics,
+        "desired_elements": desired_elements,
         "preferred_genres": preferred_genres,
         "preferred_themes": preferred_themes,
     }
@@ -303,9 +373,7 @@ def _ability_description_evidence(book: Book) -> tuple[bool, str | None]:
         return False, None
     text = desc.casefold()
 
-    # Explicit ability acquisition mechanisms
     patterns = [
-        # Steal/take abilities from others
         (r"steal[s]?\s+(?:the\s+)?(?:abilities|powers|skills)\s+(?:from|of)", "ability theft"),
         (r"steal[s]?\s+(?:abilities|powers|skills)", "ability theft"),
         (r"absorb[s]?\s+(?:the\s+)?(?:abilities|powers|skills)", "ability absorption"),
@@ -315,7 +383,6 @@ def _ability_description_evidence(book: Book) -> tuple[bool, str | None]:
         (r"copy[ies]?\s+(?:abilities|powers|skills)", "ability copying"),
         (r"inherit[s]?\s+(?:the\s+)?(?:abilities|powers|skills)", "ability inheritance"),
         (r"inherit[s]?\s+(?:abilities|powers|skills)", "ability inheritance"),
-        # Kill/defeat to gain abilities
         (r"kill[s]?\s+(?:to\s+)?(?:gain|acquire|obtain|get|steal|absorb|copy|inherit)", "ability theft by killing"),
         (r"defeat[s]?\s+(?:to\s+)?(?:gain|acquire|obtain|get|steal|absorb|copy|inherit)", "ability theft by killing"),
         (r"murder[s]?\s+(?:to\s+)?(?:gain|acquire|obtain|get|steal|absorb|copy|inherit)", "ability theft by killing"),
@@ -327,6 +394,49 @@ def _ability_description_evidence(book: Book) -> tuple[bool, str | None]:
     return False, None
 
 
+def _mechanic_evidence(
+    book: Book,
+    mechanic_tag: str,
+) -> tuple[str, str | None]:
+    """Return (evidence_state, evidence_text) for a required mechanic tag.
+
+    States: VERIFIED, POSSIBLE, UNKNOWN, CONTRADICTED.
+    """
+    # Check tag-based evidence first (strongest)
+    tag_names = {_normalize(n) for n in _metadata_names(getattr(book, "tags", []))}
+    if mechanic_tag in tag_names:
+        return "VERIFIED", f"tag {mechanic_tag.replace('-', ' ')} verified in book metadata"
+
+    # Check description-based evidence for ability mechanics
+    if mechanic_tag in (
+        "ability-theft", "ability-theft-by-killing", "ability-copying",
+        "ability-absorption", "ability-inheritance",
+    ):
+        has_desc, mechanism = _ability_description_evidence(book)
+        if has_desc and mechanism == mechanic_tag.replace("-", " "):
+            return "VERIFIED", f"ability-acquisition evidence verified in description: {mechanic_tag.replace('-', ' ')}"
+        if has_desc:
+            return "POSSIBLE", f"description mentions related ability acquisition but not exact {mechanic_tag}"
+
+    # Check power_system details for progression/potion mechanics
+    power_system = _detail_value(book, "power_system") or ""
+    characteristics = _detail_value(book, "protagonist_characteristics") or ""
+    details_text = f"{power_system} {characteristics}".casefold()
+
+    mechanic_keywords = {
+        "potion-crafting": ["potion", "brewing", "alchemy", "concoction"],
+        "secret-organization": ["secret", "organization", "society", "cult", "order", "guild", "cabal"],
+        "hidden-history": ["history", "ancient", "secret", "forgotten", "suppressed", "lost"],
+    }
+    keywords = mechanic_keywords.get(mechanic_tag, [])
+    if keywords:
+        found = [kw for kw in keywords if kw in details_text or kw in _build_document(book).casefold()]
+        if found:
+            return "POSSIBLE", f"indirect evidence: {', '.join(found)} in metadata/description"
+
+    return "UNKNOWN", None
+
+
 def _structured_evidence(
     book: Book,
     preferred_genres: list[str],
@@ -334,18 +444,66 @@ def _structured_evidence(
     preferred_gender: str | None,
     preferred_species: str | None,
     preferred_ability: str | None,
-) -> tuple[float, list[str], list[str]]:
+    required_mechanics: list[str],
+    desired_elements: list[str],
+) -> tuple[float, list[str], list[str], list[str]]:
     """Compute structured-metadata score (0-100) and evidence lists.
 
-    Only verified catalog metadata counts. Unknown values are never treated
-    as confirmed matches. Returns (score, matching_preferences, evidence).
+    Returns (score, matching_preferences, evidence, unmet_requirements).
+    Unknown metadata never counts as a confirmed match.
     """
     evidence: list[str] = []
     matching_prefs: list[str] = []
+    unmet_requirements: list[str] = []
     total_items = 0
     matched_items = 0
 
-    # Genre matches (verified metadata only)
+    # --- Required mechanics (must have VERIFIED or POSSIBLE evidence) ---
+    for mechanic_tag in required_mechanics:
+        total_items += 1
+        state, evidence_text = _mechanic_evidence(book, mechanic_tag)
+        if state == "VERIFIED":
+            matched_items += 1
+            matching_prefs.append(f"required mechanic: {mechanic_tag.replace('-', ' ')}")
+            evidence.append(evidence_text or f"{mechanic_tag} verified")
+        elif state == "POSSIBLE":
+            # Partial credit but flag as possible
+            matched_items += 0.5
+            matching_prefs.append(f"possible mechanic: {mechanic_tag.replace('-', ' ')}")
+            evidence.append(evidence_text or f"{mechanic_tag} possibly present")
+        else:
+            unmet_requirements.append(mechanic_tag.replace("-", " "))
+
+    # --- Gender preference match (verified metadata only) ---
+    if preferred_gender:
+        total_items += 1
+        has_evidence, actual_gender = _gender_evidence(book)
+        if has_evidence and actual_gender and actual_gender.casefold() == preferred_gender.casefold():
+            matched_items += 1
+            matching_prefs.append(f"protagonist gender: {preferred_gender}")
+            evidence.append(f"protagonist gender {actual_gender} verified in book_details")
+
+    # --- Species preference match (verified metadata only) ---
+    if preferred_species:
+        total_items += 1
+        has_evidence, actual_species = _species_evidence(book)
+        if has_evidence and actual_species and preferred_species.casefold() in actual_species.casefold():
+            matched_items += 1
+            matching_prefs.append(f"protagonist species: {preferred_species}")
+            evidence.append(f"protagonist species verified: {actual_species[:80]}")
+
+    # --- Ability acquisition preference match ---
+    if preferred_ability:
+        total_items += 1
+        has_evidence, actual_mechanism = _ability_evidence(book)
+        if not has_evidence:
+            has_evidence, actual_mechanism = _ability_description_evidence(book)
+        if has_evidence and actual_mechanism == preferred_ability:
+            matched_items += 1
+            matching_prefs.append(f"ability acquisition: {preferred_ability}")
+            evidence.append(f"ability-acquisition evidence verified: {preferred_ability}")
+
+    # --- Genre matches (verified metadata only) ---
     genre_names = {_normalize(n) for n in _metadata_names(getattr(book, "genres", []))}
     for genre in preferred_genres:
         total_items += 1
@@ -354,9 +512,9 @@ def _structured_evidence(
             matching_prefs.append(f"preferred genre: {genre}")
             evidence.append(f"genre {genre} matched book genre metadata")
 
-    # Theme matches (verified metadata only, including book_details evidence)
+    # --- Theme matches (verified metadata only) ---
     theme_names = _metadata_names(getattr(book, "themes", []))
-    for theme in preferred_themes:
+    for theme in preferred_themes + desired_elements:
         total_items += 1
         source = None
         if themes_match(theme, theme_names):
@@ -368,37 +526,8 @@ def _structured_evidence(
             matching_prefs.append(f"preferred theme: {theme}")
             evidence.append(f"theme {theme} matched {source}")
 
-    # Gender preference match (verified metadata only)
-    if preferred_gender:
-        total_items += 1
-        has_evidence, actual_gender = _gender_evidence(book)
-        if has_evidence and actual_gender and actual_gender.casefold() == preferred_gender.casefold():
-            matched_items += 1
-            matching_prefs.append(f"protagonist gender: {preferred_gender}")
-            evidence.append(f"protagonist gender {actual_gender} verified in book_details")
-
-    # Species preference match (verified metadata only)
-    if preferred_species:
-        total_items += 1
-        has_evidence, actual_species = _species_evidence(book)
-        if has_evidence and actual_species and preferred_species.casefold() in actual_species.casefold():
-            matched_items += 1
-            matching_prefs.append(f"protagonist species: {preferred_species}")
-            evidence.append(f"protagonist species verified: {actual_species[:80]}")
-
-    # Ability acquisition preference match (verified tag OR description evidence)
-    if preferred_ability:
-        total_items += 1
-        has_evidence, actual_mechanism = _ability_evidence(book)
-        if not has_evidence:
-            has_evidence, actual_mechanism = _ability_description_evidence(book)
-        if has_evidence and actual_mechanism == preferred_ability:
-            matched_items += 1
-            matching_prefs.append(f"ability acquisition: {preferred_ability}")
-            evidence.append(f"ability-acquisition evidence verified: {preferred_ability}")
-
     score = (matched_items / total_items * 100.0) if total_items > 0 else 0.0
-    return score, matching_prefs, evidence
+    return score, matching_prefs, evidence, unmet_requirements
 
 
 def search_and_rank(
@@ -414,14 +543,16 @@ def search_and_rank(
     pacing_filter: str | None = None,
     length_filter: str | None = None,
 ) -> dict:
-    """Unified discovery pipeline.
+    """Unified discovery pipeline with requirement-aware ranking.
 
-    1. Parse query into exclusions (hard filter) + preferences (scoring).
+    1. Parse query into exclusions (hard filter), required mechanics
+       (evidence-gated), and preferences (scoring).
     2. Load candidates (excluding user's library for authenticated users).
     3. Apply hard exclusions (candidates removed entirely).
-    4. Apply structured filters (genre/theme/tone/pacing/length).
-    5. Rank survivors with hybrid scoring (semantic + lexical + structured).
-    6. Return results with grounded explanations.
+    4. Apply hard gender/cultivation/harem constraints.
+    5. Gate ranking on required-mechanic evidence.
+    6. Rank survivors with hybrid scoring (structured evidence dominant).
+    7. Return results with grounded explanations.
     """
     query = (query or "").strip()
 
@@ -431,6 +562,8 @@ def search_and_rank(
     preferred_gender = intent["preferred_gender"]
     preferred_species = intent["preferred_species"]
     preferred_ability = intent["preferred_ability"]
+    required_mechanics = intent["required_mechanics"]
+    desired_elements = intent["desired_elements"]
     query_genres = intent["preferred_genres"]
     query_themes = intent["preferred_themes"]
 
@@ -478,8 +611,6 @@ def search_and_rank(
     )
 
     # --- Step 2: Apply hard exclusions (filter OUT) ---
-    # Only content_to_avoid is a hard constraint. Gender/species/ability are
-    # scoring preferences, not eliminators.
     survivors: list[Book] = []
     for book in candidate_books:
         if _avoided_present(book, content_to_avoid):
@@ -489,6 +620,17 @@ def search_and_rank(
         if preferred_gender and preferred_gender.casefold() == "male":
             has_g, actual_g = _gender_evidence(book)
             if has_g and actual_g and actual_g.casefold() in ("female", "ensemble"):
+                continue
+        # Hard exclusion: when query excludes cultivation, remove confirmed
+        # cultivation books (tag-based).
+        if any(t in ("cultivation", "xianxia", "wuxia") for t in content_to_avoid):
+            tag_names = {_normalize(n) for n in _metadata_names(getattr(book, "tags", []))}
+            if any(alias in tag_names for alias in ("cultivation", "xianxia", "wuxia")):
+                continue
+        # Hard exclusion: when query excludes harem, remove confirmed harem books.
+        if "harem" in content_to_avoid:
+            tag_names = {_normalize(n) for n in _metadata_names(getattr(book, "tags", []))}
+            if any(alias in tag_names for alias in ("harem", "harems", "reverse harem")):
                 continue
         # Structured filters (hard constraints from UI filters)
         if genre_filter:
@@ -542,22 +684,37 @@ def search_and_rank(
         book_id = book.id
         doc = _build_document(book)
 
-        # Semantic component
-        sim = similarity_by_id.get(book_id, 0.0)
-        sem_score = _semantic_relevance(sim) if sim >= MIN_SEMANTIC_SIMILARITY else None
-
-        # Lexical component
-        lex_score = _lexical_overlap(query, doc) if query else 0.0
-
-        # Structured component (verified metadata only)
-        struct_score, matching_prefs, struct_evidence = _structured_evidence(
+        # Structured component (verified metadata only, includes required mechanics)
+        struct_score, matching_prefs, struct_evidence, unmet_requirements = _structured_evidence(
             book,
             preferred_genres,
             preferred_themes,
             preferred_gender,
             preferred_species,
             preferred_ability,
+            required_mechanics,
+            desired_elements,
         )
+
+        # If query requires mechanics, only books with VERIFIED evidence for
+        # at least one required mechanic can rank. Books with UNKNOWN or
+        # POSSIBLE-only evidence for all required mechanics are excluded.
+        if required_mechanics:
+            has_verified_mechanic = False
+            for mechanic_tag in required_mechanics:
+                state, _ = _mechanic_evidence(book, mechanic_tag)
+                if state == "VERIFIED":
+                    has_verified_mechanic = True
+                    break
+            if not has_verified_mechanic:
+                continue
+
+        # Semantic component (supporting only)
+        sim = similarity_by_id.get(book_id, 0.0)
+        sem_score = _semantic_relevance(sim) if sim >= MIN_SEMANTIC_SIMILARITY else None
+
+        # Lexical component
+        lex_score = _lexical_overlap(query, doc) if query else 0.0
 
         # Hybrid blend
         components = []
@@ -585,6 +742,11 @@ def search_and_rank(
         if lex_score > 0:
             evidence_parts.append(f"lexical overlap {lex_score:.0f}% with query terms")
 
+        if unmet_requirements:
+            evidence_parts.append(
+                "No verified evidence for: " + ", ".join(unmet_requirements)
+            )
+
         explanation = _explanation(tuple(matching_prefs), tuple(evidence_parts), ())
 
         ranked.append({
@@ -597,6 +759,7 @@ def search_and_rank(
                 if _normalize(g) in {_normalize(n) for n in _metadata_names(getattr(book, "genres", []))}
             ],
             "matching_evidence": evidence_parts,
+            "unmet_requirements": unmet_requirements,
         })
 
     ranked.sort(key=lambda r: r["score"], reverse=True)

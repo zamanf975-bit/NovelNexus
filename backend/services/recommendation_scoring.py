@@ -523,7 +523,7 @@ def score_book(
                 else:
                     continue
 
-            weight = 1.0 if source != "title/description fallback" else 0.25
+            weight = 1.0 if source != "title/description fallback" else 0.0
             matched += weight
             label = (
                 f"preferred genre: {preference}"

@@ -93,6 +93,7 @@ function DiscoverInner() {
   const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState(searchParams.get("q") ?? "");
+  const [catalogLimit, setCatalogLimit] = useState(10);
   const [catalogGenre, setCatalogGenre] = useState(
     (GENRE_OPTIONS as readonly string[]).includes(initialGenre) || initialGenre === ALL_GENRES
       ? initialGenre
@@ -139,7 +140,7 @@ function DiscoverInner() {
 
         if (authToken && query) {
           // Authenticated: use backend personalized search (applies exclusions)
-          const res = await api.searchRecommendations({ query, limit: nlLimit }, authToken);
+          const res = await api.searchRecommendations({ query, limit: catalogLimit }, authToken);
           const mapped: ScoredBook[] = (res.recommendations ?? [])
             .filter((r) => r.book)
             .map((r) => ({
@@ -179,7 +180,7 @@ function DiscoverInner() {
         setCatalogStage(null);
       }
     },
-    [token, nlLimit],
+    [token, catalogLimit],
   );
 
   useEffect(() => {
@@ -634,6 +635,23 @@ function DiscoverInner() {
               {GENRE_OPTIONS.map((genre) => (
                 <option key={genre} value={genre}>
                   {genre}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="catalog-limit" className="mb-1 block text-xs font-medium text-muted">
+              Number of results
+            </label>
+            <select
+              id="catalog-limit"
+              className="input"
+              value={catalogLimit}
+              onChange={(e) => setCatalogLimit(Number(e.target.value))}
+            >
+              {[4, 6, 8, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n}
                 </option>
               ))}
             </select>
