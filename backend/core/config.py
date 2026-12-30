@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # browser (Phase N1: the Next.js frontend is cross-origin, unlike the
     # server-to-server Streamlit frontend). Production must list the
     # deployed frontend origin(s), e.g. https://your-app.vercel.app.
-    cors_allow_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_allow_origins: str = "http://localhost:3000,http://127.0.0.1:3000,https://novelnexus-alpha.vercel.app"
 
     # Google Sign-In (OpenID Connect). The client secret is used only by the
     # backend (never exposed to the frontend). Redirect URI is for the OAuth
