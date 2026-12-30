@@ -102,6 +102,11 @@ _AVOID_ALIASES: dict[str, tuple[str, ...]] = {
         "xianxia",
         "wuxia",
     ),
+    "harem": (
+        "harem",
+        "harems",
+        "reverse harem",
+    ),
     "female protagonist": (
         "female protagonist",
         "female lead",

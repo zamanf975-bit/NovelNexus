@@ -38,7 +38,7 @@ const ALL_LENGTH = "Any length";
 
 const MODE_LABELS: Record<RecommendationSearchResponse["mode"], string> = {
   agentic: "AI-assisted discovery with verified catalog evidence.",
-  semantic: "Semantic catalog search results.",
+  semantic: "Your Search Results.",
   deterministic_fallback:
     "Deterministic results ranked from your saved preferences and catalog metadata.",
   live_research: "Live research results (catalog plus external sources).",

@@ -12,8 +12,11 @@ Design:
   match, but also does not eliminate a candidate.
 - Generic words (family, death, power, fantasy, etc.) are suppressed in
   lexical and semantic scoring so they cannot inflate relevance.
-- Ability-stealing and power-absorption matches require verified tag
-  evidence; they are never inferred from description text alone.
+- Ability-stealing / copying / absorbing / inheriting matches require
+  verified evidence: either an ability-acquisition tag on the book, or
+  explicit description language (steal/absorb/consume/kill-to-gain
+  abilities/powers/skills). Generic magic, combat, death, or a male
+  protagonist alone never counts as ability-acquisition evidence.
 """
 
 from __future__ import annotations
@@ -288,6 +291,42 @@ def _ability_evidence(book: Book) -> tuple[bool, str | None]:
     return False, None
 
 
+def _ability_description_evidence(book: Book) -> tuple[bool, str | None]:
+    """Check book description for explicit ability-acquisition language.
+
+    Only counts explicit steal/absorb/consume/kill-to-gain language
+    about abilities/powers/skills. Generic magic, combat, or death
+    references do not qualify.
+    """
+    desc = getattr(book, "description", None)
+    if not isinstance(desc, str) or not desc.strip():
+        return False, None
+    text = desc.casefold()
+
+    # Explicit ability acquisition mechanisms
+    patterns = [
+        # Steal/take abilities from others
+        (r"steal[s]?\s+(?:the\s+)?(?:abilities|powers|skills)\s+(?:from|of)", "ability theft"),
+        (r"steal[s]?\s+(?:abilities|powers|skills)", "ability theft"),
+        (r"absorb[s]?\s+(?:the\s+)?(?:abilities|powers|skills)", "ability absorption"),
+        (r"absorb[s]?\s+(?:abilities|powers|skills)", "ability absorption"),
+        (r"consume[s]?\s+(?:the\s+)?(?:abilities|powers|skills)", "ability absorption"),
+        (r"copy[ies]?\s+(?:the\s+)?(?:abilities|powers|skills)", "ability copying"),
+        (r"copy[ies]?\s+(?:abilities|powers|skills)", "ability copying"),
+        (r"inherit[s]?\s+(?:the\s+)?(?:abilities|powers|skills)", "ability inheritance"),
+        (r"inherit[s]?\s+(?:abilities|powers|skills)", "ability inheritance"),
+        # Kill/defeat to gain abilities
+        (r"kill[s]?\s+(?:to\s+)?(?:gain|acquire|obtain|get|steal|absorb|copy|inherit)", "ability theft by killing"),
+        (r"defeat[s]?\s+(?:to\s+)?(?:gain|acquire|obtain|get|steal|absorb|copy|inherit)", "ability theft by killing"),
+        (r"murder[s]?\s+(?:to\s+)?(?:gain|acquire|obtain|get|steal|absorb|copy|inherit)", "ability theft by killing"),
+    ]
+
+    for pattern, mechanism in patterns:
+        if re.search(pattern, text):
+            return True, mechanism
+    return False, None
+
+
 def _structured_evidence(
     book: Book,
     preferred_genres: list[str],
@@ -347,14 +386,16 @@ def _structured_evidence(
             matching_prefs.append(f"protagonist species: {preferred_species}")
             evidence.append(f"protagonist species verified: {actual_species[:80]}")
 
-    # Ability acquisition preference match (verified tag evidence only)
+    # Ability acquisition preference match (verified tag OR description evidence)
     if preferred_ability:
         total_items += 1
         has_evidence, actual_mechanism = _ability_evidence(book)
+        if not has_evidence:
+            has_evidence, actual_mechanism = _ability_description_evidence(book)
         if has_evidence and actual_mechanism == preferred_ability:
             matched_items += 1
             matching_prefs.append(f"ability acquisition: {preferred_ability}")
-            evidence.append(f"ability-acquisition tag verified: {preferred_ability}")
+            evidence.append(f"ability-acquisition evidence verified: {preferred_ability}")
 
     score = (matched_items / total_items * 100.0) if total_items > 0 else 0.0
     return score, matching_prefs, evidence
