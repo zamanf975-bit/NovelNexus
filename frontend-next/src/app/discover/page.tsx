@@ -194,7 +194,7 @@ function DiscoverInner() {
       try {
         const result = await api.personalizedRecommendations(4, token);
         if (!cancelled) {
-          setPersonalized(result.recommendations ?? []);
+          setPersonalized(result ?? []);
           setPersonalizedError(null);
         }
       } catch (err) {
