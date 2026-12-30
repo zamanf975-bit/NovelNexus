@@ -11,7 +11,6 @@ import { useAuth } from "@/lib/auth";
 import { splitListInput } from "@/lib/cover";
 import { friendlyError } from "@/lib/errors";
 import {
-  type RecommendationMode,
   type ScoredBook,
 } from "@/lib/recommendations";
 import {
@@ -27,6 +26,7 @@ import {
   type Pacing,
   type ReadingStatus,
   type Recommendation,
+  type RecommendationMode,
   type RecommendationSearchResponse,
 } from "@/lib/types";
 
@@ -88,7 +88,7 @@ function DiscoverInner() {
 
   // Catalog / recommendation demo (Supabase, read-only)
   const [catalog, setCatalog] = useState<ScoredBook[] | null>(null);
-  const [catalogMode, setCatalogMode] = useState<RecommendationMode>("browse");
+  const [catalogMode, setCatalogMode] = useState<string>("browse");
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -129,7 +129,6 @@ function DiscoverInner() {
       setCatalogStage("Searching the catalog…");
       try {
         const authToken = token ?? undefined;
-        // Build a unified query from text + structured filters
         const parts = [q.trim()];
         if (genre !== ALL_GENRES) parts.push(genre);
         if (theme !== ALL_THEMES) parts.push(theme);
@@ -139,7 +138,6 @@ function DiscoverInner() {
         const query = parts.filter(Boolean).join(" ").trim();
 
         if (authToken && query) {
-          // Authenticated: use backend personalized search (applies exclusions)
           const res = await api.searchRecommendations({ query, limit: catalogLimit }, authToken);
           const mapped: ScoredBook[] = (res.recommendations ?? [])
             .filter((r) => r.book)
@@ -150,82 +148,80 @@ function DiscoverInner() {
               matchedGenres: r.matching_genres ?? [],
               matchedThemes: r.matching_evidence ?? [],
             }));
-           const potentialMapped: ScoredBook[] = ((res as any).potential_matches ?? [])
-             .filter((r: any) => r.book)
-             .map((r: any) => ({
-               book: r.book as Book,
-               score: r.score,
-               reasons: ["POTENTIAL (mechanics not verified)", ...(r.explanation || "").split(". ").filter(Boolean)],
-               matchedGenres: r.matching_genres ?? [],
-               matchedThemes: r.matching_evidence ?? [],
-             }));
-           setCatalog([...mapped, ...potentialMapped]);
-           setCatalogMode(res.mode as RecommendationMode);
-           setCatalogNotice(
-             mapped.length > 0
-               ? `Verified · ${mapped.length} shown` + (potentialMapped.length > 0 ? ` · Potential · ${potentialMapped.length}` : "")
-               : potentialMapped.length > 0
-               ? `No verified matches. Potential · ${potentialMapped.length} shown`
-               : "No matches",
-           );
-           setCatalogError(null);
+          const potentialMapped: ScoredBook[] = ((res as any).potential_matches ?? [])
+            .filter((r: any) => r.book)
+            .map((r: any) => ({
+              book: r.book as Book,
+              score: r.score,
+              reasons: ["POTENTIAL (mechanics not verified)", ...(r.explanation || "").split(". ").filter(Boolean)],
+              matchedGenres: r.matching_genres ?? [],
+              matchedThemes: r.matching_evidence ?? [],
+            }));
+          setCatalog([...mapped, ...potentialMapped]);
+          setCatalogMode(res.mode as RecommendationMode);
+          setCatalogNotice(
+            mapped.length > 0
+              ? `Verified · ${mapped.length} shown` + (potentialMapped.length > 0 ? ` · Potential · ${potentialMapped.length}` : "")
+              : potentialMapped.length > 0
+              ? `No verified matches. Potential · ${potentialMapped.length} shown`
+              : "No matches",
+          );
+          setCatalogError(null);
+        } else {
+          const q2 = query || undefined;
+          if (q2) {
+            const enriched = await api.searchBooks({
+              q: q2,
+              genre: genre !== ALL_GENRES ? genre : undefined,
+              limit: catalogLimit,
+            });
+            const verified: ScoredBook[] = enriched.recommendations.map((r) => ({
+              book: r.book,
+              score: r.score,
+              reasons: (r.explanation || "").split(". ").filter(Boolean),
+              matchedGenres: r.matching_genres ?? [],
+              matchedThemes: r.matching_evidence ?? [],
+            }));
+            const potential: ScoredBook[] = (enriched.potential_matches ?? []).map((r) => ({
+              book: r.book,
+              score: r.score,
+              reasons: [
+                "POTENTIAL (mechanics not verified)",
+                ...(r.explanation || "").split(". ").filter(Boolean),
+              ],
+              matchedGenres: r.matching_genres ?? [],
+              matchedThemes: r.matching_evidence ?? [],
+            }));
+            setCatalog([...verified, ...potential]);
+            setCatalogMode("semantic" as RecommendationMode);
+            setCatalogNotice(
+              verified.length > 0
+                ? `Recommendations · ${verified.length} verified` + (potential.length > 0 ? ` · ${potential.length} potential` : "")
+                : potential.length > 0
+                ? `No verified matches · ${potential.length} potential`
+                : "No matches",
+            );
+            setCatalogError(null);
           } else {
-            // Guest or browse: use backend catalog endpoint. When a query
-            // is present, use unified search ranking with verified/potential
-            # tiers and explanations. Otherwise return plain catalog browse.
-            const q = query || undefined;
-            if (q) {
-              const enriched = await api.searchBooks({
-                q,
-                genre: genre !== ALL_GENRES ? genre : undefined,
-                limit: catalogLimit,
-              });
-              const verified: ScoredBook[] = enriched.recommendations.map((r) => ({
-                book: r.book,
-                score: r.score,
-                reasons: (r.explanation || "").split(". ").filter(Boolean),
-                matchedGenres: r.matching_genres ?? [],
-                matchedThemes: r.matching_evidence ?? [],
-              }));
-              const potential: ScoredBook[] = (enriched.potential_matches ?? []).map((r) => ({
-                book: r.book,
-                score: r.score,
-                reasons: [
-                  "POTENTIAL (mechanics not verified)",
-                  ...(r.explanation || "").split(". ").filter(Boolean),
-                ],
-                matchedGenres: r.matching_genres ?? [],
-                matchedThemes: r.matching_evidence ?? [],
-              }));
-              setCatalog([...verified, ...potential]);
-              setCatalogMode("semantic" as RecommendationMode);
-              setCatalogNotice(
-                verified.length > 0
-                  ? `Recommendations · ${verified.length} verified` + (potential.length > 0 ? ` · ${potential.length} potential` : "")
-                  : potential.length > 0
-                  ? `No verified matches · ${potential.length} potential`
-                  : "No matches",
-              );
-              setCatalogError(null);
-            } else {
-              const books = await api.listBooks({
-                q: undefined,
-                genre: genre !== ALL_GENRES ? genre : undefined,
-                limit: 50,
-                sort: "asc",
-              });
-              const mapped: ScoredBook[] = books.map((b) => ({
-                book: b,
-                score: 0,
-                reasons: [],
-                matchedGenres: b.genres,
-                matchedThemes: b.themes,
-              }));
-              setCatalog(mapped);
-              setCatalogMode("deterministic_fallback" as RecommendationMode);
-              setCatalogNotice(`Catalog · ${mapped.length} shown`);
-              setCatalogError(null);
-            }
+            const books = await api.listBooks({
+              q: undefined,
+              genre: genre !== ALL_GENRES ? genre : undefined,
+              limit: 50,
+              sort: "asc",
+            });
+            const mapped: ScoredBook[] = books.map((b) => ({
+              book: b,
+              score: 0,
+              reasons: [],
+              matchedGenres: b.genres,
+              matchedThemes: b.themes,
+            }));
+            setCatalog(mapped);
+            setCatalogMode("deterministic_fallback" as RecommendationMode);
+            setCatalogNotice(`Catalog · ${mapped.length} shown`);
+            setCatalogError(null);
+          }
+        }
       } catch (err) {
         setCatalog([]);
         setCatalogMode("browse");

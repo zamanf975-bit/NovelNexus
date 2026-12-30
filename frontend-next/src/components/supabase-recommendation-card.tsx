@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BookCover } from "./book-cover";
 import { sourceBadge } from "./book-card";
-import type { RecommendationMode, ScoredBook } from "@/lib/recommendations";
+import type { ScoredBook } from "@/lib/recommendations";
 
 export function SupabaseRecommendationCard({
   item,
@@ -10,7 +10,7 @@ export function SupabaseRecommendationCard({
 }: {
   item: ScoredBook;
   rank: number;
-  mode: RecommendationMode;
+  mode: string;
 }) {
   const { book, reasons } = item;
   return (
