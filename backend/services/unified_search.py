@@ -688,6 +688,11 @@ def search_and_rank(
         book_id = book.id
         doc = _build_document(book)
 
+        # Compute semantic and lexical components first (needed for potential gating)
+        sim = similarity_by_id.get(book_id, 0.0)
+        sem_score = _semantic_relevance(sim) if sim >= MIN_SEMANTIC_SIMILARITY else None
+        lex_score = _lexical_overlap(query, doc) if query else 0.0
+
         # Structured component (verified metadata only, includes required mechanics)
         struct_score, matching_prefs, struct_evidence, unmet_requirements = _structured_evidence(
             book,
@@ -711,16 +716,9 @@ def search_and_rank(
                     break
             if not has_verified_mechanic:
                 is_potential = True
-                # Still include as potential match if semantically relevant
+                # Still include as potential match if semantically or lexically relevant
                 if sem_score is None and lex_score <= 0:
                     continue  # skip if no semantic or lexical relevance
-
-        # Semantic component (supporting only)
-        sim = similarity_by_id.get(book_id, 0.0)
-        sem_score = _semantic_relevance(sim) if sim >= MIN_SEMANTIC_SIMILARITY else None
-
-        # Lexical component
-        lex_score = _lexical_overlap(query, doc) if query else 0.0
 
         # Hybrid blend
         components = []
@@ -853,7 +851,10 @@ def get_recommendations_unified(
     """Convenience wrapper for the personalized-recommendations endpoint.
 
     Uses an empty query so ranking is driven by saved profile preferences.
-    Hard exclusions still apply.
+    Hard exclusions still apply. If the user has no meaningful saved
+    preferences (only generic themes or none at all), falls back to
+    catalog-wide candidates so the reader still sees discovery results
+    instead of an empty page.
     """
     result = search_and_rank(
         db=db,
@@ -862,6 +863,7 @@ def get_recommendations_unified(
         user_id=user_id,
     )
     recs = result.get("recommendations", [])
+    potential = result.get("potential_matches", [])
     # Apply extra_content_to_avoid as hard filter (defense in depth)
     if extra_content_to_avoid:
         filtered = []
@@ -870,4 +872,10 @@ def get_recommendations_unified(
             if not _avoided_present(book, extra_content_to_avoid):
                 filtered.append(rec)
         recs = filtered
+
+    # If no verified matches and user has no preferences, include potential
+    # matches so the page isn't empty. The frontend labels them clearly.
+    if not recs and potential:
+        recs = potential[:limit]
+
     return recs[:limit]

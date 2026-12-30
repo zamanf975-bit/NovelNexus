@@ -169,30 +169,63 @@ function DiscoverInner() {
                : "No matches",
            );
            setCatalogError(null);
-         } else {
-           // Guest or browse: use backend catalog endpoint (backend applies unified search ranking when q provided)
-           const books = await api.listBooks({
-             q: query || undefined,
-             genre: genre !== ALL_GENRES ? genre : undefined,
-             limit: 50,
-             sort: "asc",
-           });
-           const mapped: ScoredBook[] = books.map((b) => ({
-             book: b,
-             score: 0,
-             reasons: [],
-             matchedGenres: b.genres,
-             matchedThemes: b.themes,
-            }));
-            setCatalog(mapped);
-            setCatalogMode((query ? "semantic" : "deterministic_fallback") as RecommendationMode);
-            setCatalogNotice(
-              query
-                ? `Search results · ${mapped.length} shown`
-                : `Catalog · ${mapped.length} shown`,
-            );
-            setCatalogError(null);
-          }
+          } else {
+            // Guest or browse: use backend catalog endpoint. When a query
+            // is present, use unified search ranking with verified/potential
+            # tiers and explanations. Otherwise return plain catalog browse.
+            const q = query || undefined;
+            if (q) {
+              const enriched = await api.searchBooks({
+                q,
+                genre: genre !== ALL_GENRES ? genre : undefined,
+                limit: catalogLimit,
+              });
+              const verified: ScoredBook[] = enriched.recommendations.map((r) => ({
+                book: r.book,
+                score: r.score,
+                reasons: (r.explanation || "").split(". ").filter(Boolean),
+                matchedGenres: r.matching_genres ?? [],
+                matchedThemes: r.matching_evidence ?? [],
+              }));
+              const potential: ScoredBook[] = (enriched.potential_matches ?? []).map((r) => ({
+                book: r.book,
+                score: r.score,
+                reasons: [
+                  "POTENTIAL (mechanics not verified)",
+                  ...(r.explanation || "").split(". ").filter(Boolean),
+                ],
+                matchedGenres: r.matching_genres ?? [],
+                matchedThemes: r.matching_evidence ?? [],
+              }));
+              setCatalog([...verified, ...potential]);
+              setCatalogMode("semantic" as RecommendationMode);
+              setCatalogNotice(
+                verified.length > 0
+                  ? `Recommendations · ${verified.length} verified` + (potential.length > 0 ? ` · ${potential.length} potential` : "")
+                  : potential.length > 0
+                  ? `No verified matches · ${potential.length} potential`
+                  : "No matches",
+              );
+              setCatalogError(null);
+            } else {
+              const books = await api.listBooks({
+                q: undefined,
+                genre: genre !== ALL_GENRES ? genre : undefined,
+                limit: 50,
+                sort: "asc",
+              });
+              const mapped: ScoredBook[] = books.map((b) => ({
+                book: b,
+                score: 0,
+                reasons: [],
+                matchedGenres: b.genres,
+                matchedThemes: b.themes,
+              }));
+              setCatalog(mapped);
+              setCatalogMode("deterministic_fallback" as RecommendationMode);
+              setCatalogNotice(`Catalog · ${mapped.length} shown`);
+              setCatalogError(null);
+            }
       } catch (err) {
         setCatalog([]);
         setCatalogMode("browse");
@@ -240,23 +273,67 @@ function DiscoverInner() {
       pacing: string = nlPacing,
       length: string = nlLength,
     ) => {
-      if (!token) return;
       setNlBusy(true);
       setNlError(null);
       setNlStage("Searching the catalog…");
       try {
-        const result = await api.searchRecommendations(
-          {
-            query: query.trim(),
+        const authToken = token ?? undefined;
+        let result: RecommendationSearchResponse;
+        if (authToken) {
+          // Authenticated: use backend personalized search (applies exclusions)
+          result = await api.searchRecommendations(
+            {
+              query: query.trim(),
+              limit,
+              genre_filter: genre !== ALL_GENRES ? genre : undefined,
+              theme_filter: theme !== ALL_THEMES ? theme : undefined,
+              tone_filter: tone !== ALL_TONE ? tone : undefined,
+              pacing_filter: pacing !== ALL_PACING ? pacing : undefined,
+              length_filter: length !== ALL_LENGTH ? length : undefined,
+            },
+            authToken,
+          );
+        } else {
+          // Guest: use public catalog search endpoint with unified ranking
+          const enriched = await api.searchBooks({
+            q: query.trim(),
+            genre: genre !== ALL_GENRES ? genre : undefined,
             limit,
-            genre_filter: genre !== ALL_GENRES ? genre : undefined,
-            theme_filter: theme !== ALL_THEMES ? theme : undefined,
-            tone_filter: tone !== ALL_TONE ? tone : undefined,
-            pacing_filter: pacing !== ALL_PACING ? pacing : undefined,
-            length_filter: length !== ALL_LENGTH ? length : undefined,
-          },
-          token,
-        );
+          });
+          result = {
+            recommendations: enriched.recommendations.map((r) => ({
+              book: r.book,
+              score: r.score,
+              explanation: r.explanation,
+              matching_preferences: r.matching_preferences,
+              matching_genres: r.matching_genres,
+              matching_evidence: r.matching_evidence,
+              external_book: null,
+              source_reference: null,
+              analyst_rank: null,
+              evaluation: null,
+              evidence_confidence: null,
+              relevance_score: null,
+            })),
+            potential_matches: enriched.potential_matches?.map((r) => ({
+              book: r.book,
+              score: r.score,
+              explanation: r.explanation,
+              matching_preferences: r.matching_preferences,
+              matching_genres: r.matching_genres,
+              matching_evidence: r.matching_evidence,
+              external_book: null,
+              source_reference: null,
+              analyst_rank: null,
+              evaluation: null,
+              evidence_confidence: null,
+              relevance_score: null,
+            })),
+            mode: (enriched.mode as RecommendationMode) ?? "deterministic_fallback",
+            message: enriched.message ?? null,
+            research_status: null,
+          };
+        }
         setNlStage("Matching your preferences and filters…");
         setNlResult(result);
       } catch (err) {
@@ -391,144 +468,133 @@ function DiscoverInner() {
         <p className="mt-1 text-sm text-muted">
           Search uses catalog descriptions and metadata; it does not use chapter text.
         </p>
-        {user ? (
-          <form onSubmit={onNlSubmit} className="mt-3 space-y-3">
-            <label htmlFor="nl-query" className="text-xs font-medium text-muted">
-              What would you like to read?
-            </label>
-            <textarea
-              id="nl-query"
-              className="input min-h-24"
-              maxLength={1000}
-              value={nlQuery}
-              onChange={(e) => setNlQuery(e.target.value)}
-              placeholder="For example: a hopeful progression fantasy with found family and a clever protagonist"
-            />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label htmlFor="nl-limit" className="mb-1 block text-xs font-medium text-muted">
-                  Number of recommendations
-                </label>
-                <select
-                  id="nl-limit"
-                  className="input"
-                  value={nlLimit}
-                  onChange={(e) => setNlLimit(Number(e.target.value))}
-                >
-                  {[4, 6, 8, 10, 12].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="nl-genre" className="mb-1 block text-xs font-medium text-muted">
-                  Genre
-                </label>
-                <select
-                  id="nl-genre"
-                  className="input"
-                  value={nlGenre}
-                  onChange={(e) => setNlGenre(e.target.value)}
-                >
-                  <option value={ALL_GENRES}>{ALL_GENRES}</option>
-                  {GENRE_OPTIONS.map((genre) => (
-                    <option key={genre} value={genre}>
-                      {genre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="nl-theme" className="mb-1 block text-xs font-medium text-muted">
-                  Theme
-                </label>
-                <select
-                  id="nl-theme"
-                  className="input"
-                  value={nlTheme}
-                  onChange={(e) => setNlTheme(e.target.value)}
-                >
-                  <option value={ALL_THEMES}>{ALL_THEMES}</option>
-                  {THEME_OPTIONS.map((theme) => (
-                    <option key={theme} value={theme}>
-                      {theme}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="nl-tone" className="mb-1 block text-xs font-medium text-muted">
-                  Tone
-                </label>
-                <select
-                  id="nl-tone"
-                  className="input"
-                  value={nlTone}
-                  onChange={(e) => setNlTone(e.target.value)}
-                >
-                  <option value={ALL_TONE}>{ALL_TONE}</option>
-                  {TONE_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="nl-pacing" className="mb-1 block text-xs font-medium text-muted">
-                  Pacing
-                </label>
-                <select
-                  id="nl-pacing"
-                  className="input"
-                  value={nlPacing}
-                  onChange={(e) => setNlPacing(e.target.value)}
-                >
-                  <option value={ALL_PACING}>{ALL_PACING}</option>
-                  {PACING_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="nl-length" className="mb-1 block text-xs font-medium text-muted">
-                  Length
-                </label>
-                <select
-                  id="nl-length"
-                  className="input"
-                  value={nlLength}
-                  onChange={(e) => setNlLength(e.target.value)}
-                >
-                  <option value={ALL_LENGTH}>{ALL_LENGTH}</option>
-                  {LENGTH_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-end sm:col-span-2 lg:col-span-1">
-                <button type="submit" className="btn-primary w-full" disabled={nlBusy}>
-                  {nlBusy ? "Searching the catalog…" : "Search novels"}
-                </button>
-              </div>
+        <form onSubmit={onNlSubmit} className="mt-3 space-y-3">
+          <label htmlFor="nl-query" className="text-xs font-medium text-muted">
+            What would you like to read?
+          </label>
+          <textarea
+            id="nl-query"
+            className="input min-h-24"
+            maxLength={1000}
+            value={nlQuery}
+            onChange={(e) => setNlQuery(e.target.value)}
+            placeholder="For example: a hopeful progression fantasy with found family and a clever protagonist"
+          />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label htmlFor="nl-limit" className="mb-1 block text-xs font-medium text-muted">
+                Number of recommendations
+              </label>
+              <select
+                id="nl-limit"
+                className="input"
+                value={nlLimit}
+                onChange={(e) => setNlLimit(Number(e.target.value))}
+              >
+                {[4, 6, 8, 10, 12].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
             </div>
-          </form>
-        ) : (
-          <div className="mt-3">
-            <Notice>
-              <Link href="/login" className="link-accent">
-                Sign in
-              </Link>{" "}
-              to search by description.
-            </Notice>
+            <div>
+              <label htmlFor="nl-genre" className="mb-1 block text-xs font-medium text-muted">
+                Genre
+              </label>
+              <select
+                id="nl-genre"
+                className="input"
+                value={nlGenre}
+                onChange={(e) => setNlGenre(e.target.value)}
+              >
+                <option value={ALL_GENRES}>{ALL_GENRES}</option>
+                {GENRE_OPTIONS.map((genre) => (
+                  <option key={genre} value={genre}>
+                    {genre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="nl-theme" className="mb-1 block text-xs font-medium text-muted">
+                Theme
+              </label>
+              <select
+                id="nl-theme"
+                className="input"
+                value={nlTheme}
+                onChange={(e) => setNlTheme(e.target.value)}
+              >
+                <option value={ALL_THEMES}>{ALL_THEMES}</option>
+                {THEME_OPTIONS.map((theme) => (
+                  <option key={theme} value={theme}>
+                    {theme}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="nl-tone" className="mb-1 block text-xs font-medium text-muted">
+                Tone
+              </label>
+              <select
+                id="nl-tone"
+                className="input"
+                value={nlTone}
+                onChange={(e) => setNlTone(e.target.value)}
+              >
+                <option value={ALL_TONE}>{ALL_TONE}</option>
+                {TONE_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+                </select>
+            </div>
+            <div>
+              <label htmlFor="nl-pacing" className="mb-1 block text-xs font-medium text-muted">
+                Pacing
+              </label>
+              <select
+                id="nl-pacing"
+                className="input"
+                value={nlPacing}
+                onChange={(e) => setNlPacing(e.target.value)}
+              >
+                <option value={ALL_PACING}>{ALL_PACING}</option>
+                {PACING_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+                </select>
+            </div>
+            <div>
+              <label htmlFor="nl-length" className="mb-1 block text-xs font-medium text-muted">
+                Length
+              </label>
+              <select
+                id="nl-length"
+                className="input"
+                value={nlLength}
+                onChange={(e) => setNlLength(e.target.value)}
+              >
+                <option value={ALL_LENGTH}>{ALL_LENGTH}</option>
+                {LENGTH_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+                </select>
+            </div>
+            <div className="flex items-end sm:col-span-2 lg:col-span-1">
+              <button type="submit" className="btn-primary w-full" disabled={nlBusy}>
+                {nlBusy ? "Searching the catalog…" : "Search novels"}
+              </button>
+            </div>
           </div>
-        )}
+        </form>
 
         {nlBusy ? (
           <LoadingBar label={nlStage ?? "Searching the catalog and building recommendations…"} />
@@ -559,7 +625,7 @@ function DiscoverInner() {
                 {nlTone} · Pacing: {nlPacing} · Length: {nlLength}
               </Notice>
             ) : null}
-            {nlResult.recommendations.length === 0 ? (
+            {nlResult.recommendations.length === 0 && (!nlResult.potential_matches || nlResult.potential_matches.length === 0) ? (
               nlFiltersActive ? (
                 <EmptyState
                   title="No matches with these filters"
@@ -577,9 +643,14 @@ function DiscoverInner() {
                 />
               )
             ) : (
-              nlResult.recommendations.map((rec, i) => (
-                <RecommendationCard key={i} recommendation={rec} />
-              ))
+              <>
+                {nlResult.recommendations.map((rec, i) => (
+                  <RecommendationCard key={`v-${i}`} recommendation={rec} />
+                ))}
+                {(nlResult.potential_matches ?? []).map((rec, i) => (
+                  <RecommendationCard key={`p-${i}`} recommendation={rec} />
+                ))}
+              </>
             )}
           </div>
         ) : null}
@@ -622,8 +693,9 @@ function DiscoverInner() {
           Recommendation demo
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Describe what you want or choose genre, theme, tone, pacing, and length. Results are read
-          from Supabase and ranked deterministically from book metadata.
+          Describe what you want or choose genre, theme, tone, pacing, and length. Results are
+          ranked by the backend using catalog metadata, structured evidence, and semantic
+          similarity. Read-only; no writes are performed.
         </p>
         <div className="mt-3">
           <Notice>

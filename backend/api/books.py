@@ -115,7 +115,7 @@ def import_royalroad_book(
 
 
 
-@router.get("/", response_model=list[BookResponse])
+@router.get("/", response_model=list[BookResponse] | dict)
 def list_books(
     skip: int = 0,
     offset: int | None = None,
@@ -128,7 +128,9 @@ def list_books(
 ):
     # When a natural-language query is provided, use the unified discovery
     # pipeline so catalog search uses the same retrieval, exclusion, and
-    # ranking as the recommendation endpoints.
+    # ranking as the recommendation endpoints. Returns verified + potential
+    # matches with explanations so the frontend can render evidence-based
+    # result cards.
     if q and q.strip():
         result = search_and_rank(
             db=db,
@@ -137,8 +139,25 @@ def list_books(
             user_id=current_user.id if current_user else None,
             genre_filter=genre,
         )
-        books = [r["book"] for r in result.get("recommendations", [])]
-        return [make_book_response(book, None) for book in books]
+
+        def _enrich(rec: dict) -> dict:
+            return {
+                "book": make_book_response(rec["book"], None),
+                "score": rec["score"],
+                "explanation": rec["explanation"],
+                "matching_preferences": rec["matching_preferences"],
+                "matching_genres": rec["matching_genres"],
+                "matching_evidence": rec["matching_evidence"],
+                "unmet_requirements": rec["unmet_requirements"],
+                "is_potential": rec.get("is_potential", False),
+            }
+
+        return {
+            "recommendations": [_enrich(r) for r in result.get("recommendations", [])],
+            "potential_matches": [_enrich(r) for r in result.get("potential_matches", [])],
+            "message": result.get("message"),
+            "mode": result.get("mode"),
+        }
 
     # Support both `skip` (legacy) and `offset` (common client convention).
     # When `offset` is provided it takes precedence; `skip` remains valid.

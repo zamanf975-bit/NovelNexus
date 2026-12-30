@@ -171,6 +171,34 @@ export function createApiClient(deps: ApiDeps = {}) {
           sort: params.sort,
         },
       }),
+    searchBooks: (params: { q: string; genre?: string; limit?: number; token?: string | null }) =>
+      request<{
+        recommendations: Array<{
+          book: Book;
+          score: number;
+          explanation: string;
+          matching_preferences: string[];
+          matching_genres: string[];
+          matching_evidence: string[];
+          unmet_requirements: string[];
+          is_potential: boolean;
+        }>;
+        potential_matches: Array<{
+          book: Book;
+          score: number;
+          explanation: string;
+          matching_preferences: string[];
+          matching_genres: string[];
+          matching_evidence: string[];
+          unmet_requirements: string[];
+          is_potential: boolean;
+        }>;
+        message: string | null;
+        mode: string;
+      }>("/books/", {
+        token: params.token,
+        query: { q: params.q, genre: params.genre, limit: params.limit ?? 10, sort: "asc" },
+      }),
     getBook: (bookId: number, token?: string | null) =>
       request<Book>(`/books/${bookId}`, { token }),
     createBook: (data: BookCreateRequest, token?: string | null) =>

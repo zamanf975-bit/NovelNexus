@@ -71,7 +71,9 @@ export function SupabaseRecommendationCard({
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-sm text-muted">Matched on available metadata.</p>
+            <p className="mt-1 text-sm text-muted">
+              Matched on catalog metadata (title, description, genres, themes, tags).
+            </p>
           )}
         </div>
       </div>
