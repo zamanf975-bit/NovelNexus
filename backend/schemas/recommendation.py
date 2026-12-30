@@ -64,6 +64,11 @@ class RecommendationResponse(BaseModel):
 class RecommendationSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     limit: int = Field(default=10, ge=1, le=50)
+    genre_filter: str | None = Field(default=None)
+    theme_filter: str | None = Field(default=None)
+    tone_filter: str | None = Field(default=None)
+    pacing_filter: str | None = Field(default=None)
+    length_filter: str | None = Field(default=None)
 
     @field_validator("query")
     @classmethod

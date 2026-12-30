@@ -222,6 +222,11 @@ export interface Recommendation {
 export interface RecommendationSearchRequest {
   query: string;
   limit: number;
+  genre_filter?: string | null;
+  theme_filter?: string | null;
+  tone_filter?: string | null;
+  pacing_filter?: string | null;
+  length_filter?: string | null;
 }
 
 export type RecommendationMode =

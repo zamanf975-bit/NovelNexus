@@ -9,8 +9,7 @@ from backend.schemas.recommendation import (
     RecommendationSearchRequest,
     RecommendationSearchResponse,
 )
-from backend.services.recommendation_service import get_recommendations
-from backend.services.semantic_recommendation_service import search_recommendations
+from backend.services.unified_search import get_recommendations_unified, search_recommendations_unified
 from database.models.user import User
 
 
@@ -24,7 +23,7 @@ def list_recommendations(
     db: Session = Depends(get_db),
 ):
     """Return personalized catalog matches for the authenticated user only."""
-    return get_recommendations(db, current_user.id, limit)
+    return get_recommendations_unified(db, current_user.id, limit)
 
 
 @router.post("/search", response_model=RecommendationSearchResponse)
@@ -35,9 +34,14 @@ def search_catalog_recommendations(
     _rate_limit: None = Depends(get_recommendations_search_rate_limit),
 ):
     """Find catalog books for the authenticated reader's one-shot query."""
-    return search_recommendations(
+    return search_recommendations_unified(
         db,
         current_user.id,
         request.query,
         request.limit,
+        genre_filter=request.genre_filter,
+        theme_filter=request.theme_filter,
+        tone_filter=request.tone_filter,
+        pacing_filter=request.pacing_filter,
+        length_filter=request.length_filter,
     )

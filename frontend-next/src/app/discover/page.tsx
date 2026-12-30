@@ -192,9 +192,9 @@ function DiscoverInner() {
     let cancelled = false;
     (async () => {
       try {
-        const recs = await api.personalizedRecommendations(4, token);
+        const result = await api.searchRecommendations({ query: "", limit: 4 }, token);
         if (!cancelled) {
-          setPersonalized(recs);
+          setPersonalized(result.recommendations ?? []);
           setPersonalizedError(null);
         }
       } catch (err) {
@@ -222,16 +222,19 @@ function DiscoverInner() {
       setNlStage("Searching the catalog…");
       try {
         const result = await api.searchRecommendations(
-          { query: query.trim(), limit },
+          {
+            query: query.trim(),
+            limit,
+            genre_filter: genre !== ALL_GENRES ? genre : undefined,
+            theme_filter: theme !== ALL_THEMES ? theme : undefined,
+            tone_filter: tone !== ALL_TONE ? tone : undefined,
+            pacing_filter: pacing !== ALL_PACING ? pacing : undefined,
+            length_filter: length !== ALL_LENGTH ? length : undefined,
+          },
           token,
         );
         setNlStage("Matching your preferences and filters…");
-        setNlResult({
-          ...result,
-          recommendations: result.recommendations.filter((rec) =>
-            matchesBookFilters(rec.book, genre, theme, tone, pacing, length),
-          ),
-        });
+        setNlResult(result);
       } catch (err) {
         setNlResult(null);
         setNlError(friendlyError(err));

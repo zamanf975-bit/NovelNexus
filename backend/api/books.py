@@ -19,6 +19,7 @@ from backend.services.book_service import (
     make_book_response,
     update_book_metadata,
 )
+from backend.services.unified_search import search_and_rank
 from database.models.user import User
 from sqlalchemy.exc import IntegrityError
 
@@ -125,6 +126,20 @@ def list_books(
     current_user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
+    # When a natural-language query is provided, use the unified discovery
+    # pipeline so catalog search uses the same retrieval, exclusion, and
+    # ranking as the recommendation endpoints.
+    if q and q.strip():
+        result = search_and_rank(
+            db=db,
+            query=q.strip(),
+            limit=limit,
+            user_id=current_user.id if current_user else None,
+            genre_filter=genre,
+        )
+        books = [r["book"] for r in result.get("recommendations", [])]
+        return [make_book_response(book, None) for book in books]
+
     # Support both `skip` (legacy) and `offset` (common client convention).
     # When `offset` is provided it takes precedence; `skip` remains valid.
     effective_skip = offset if offset is not None else skip
