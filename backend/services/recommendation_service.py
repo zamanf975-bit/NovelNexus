@@ -34,9 +34,9 @@ def _explanation(
 ) -> str:
     parts = []
     if matches:
-        parts.append("Matches " + "; ".join(matches) + ".")
+        parts.append("Matches " + "; ".join(dict.fromkeys(matches)) + ".")
     if evidence:
-        parts.append("Evidence: " + "; ".join(evidence) + ".")
+        parts.append("Evidence: " + "; ".join(dict.fromkeys(evidence)) + ".")
     if avoided:
         # Defensive only: avoided candidates score 0 and are filtered out by
         # callers, so this text should never reach a returned explanation.

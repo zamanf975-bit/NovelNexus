@@ -206,7 +206,7 @@ function DiscoverInner() {
             const books = await api.listBooks({
               q: undefined,
               genre: genre !== ALL_GENRES ? genre : undefined,
-              limit: 50,
+              limit: catalogLimit,
               sort: "asc",
             });
             const mapped: ScoredBook[] = books.map((b) => ({

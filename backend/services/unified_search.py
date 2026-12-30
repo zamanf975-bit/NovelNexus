@@ -514,7 +514,11 @@ def _structured_evidence(
 
     # --- Theme matches (verified metadata only) ---
     theme_names = _metadata_names(getattr(book, "themes", []))
+    seen_themes = set()
     for theme in preferred_themes + desired_elements:
+        if theme in seen_themes:
+            continue
+        seen_themes.add(theme)
         total_items += 1
         source = None
         if themes_match(theme, theme_names):
@@ -745,8 +749,8 @@ def search_and_rank(
         if final_score < MIN_POSITIVE_SCORE:
             continue
 
-        # Build explanation from actual evidence
-        evidence_parts = list(struct_evidence)
+# Build explanation from actual evidence (deduplicated)
+        evidence_parts = list(dict.fromkeys(struct_evidence))
         if sem_score is not None:
             evidence_parts.append(
                 f"semantic similarity {sim:.2f} against query (title, description, metadata)"
@@ -761,6 +765,9 @@ def search_and_rank(
 
         if is_potential:
             evidence_parts.insert(0, "POTENTIAL MATCH (mechanics not verified)")
+
+        # Deduplicate matching_prefs
+        matching_prefs = list(dict.fromkeys(matching_prefs))
 
         explanation = _explanation(tuple(matching_prefs), tuple(evidence_parts), ())
 
