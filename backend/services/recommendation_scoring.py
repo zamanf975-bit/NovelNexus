@@ -26,6 +26,8 @@ _GENERIC_THEMES = {
     "novel",
     "book",
 }
+
+CATEGORY_WEIGHTS = {
     "genres": 0.30,
     "preferred_themes": 0.40,
     "preferred_tones": 0.10,
