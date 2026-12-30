@@ -150,26 +150,49 @@ function DiscoverInner() {
               matchedGenres: r.matching_genres ?? [],
               matchedThemes: r.matching_evidence ?? [],
             }));
-          setCatalog(mapped);
-          setCatalogMode(res.mode as RecommendationMode);
-        } else {
-          // Guest or browse: use backend catalog endpoint
-          const books = await api.listBooks({
-            q: query || undefined,
-            genre: genre !== ALL_GENRES ? genre : undefined,
-            limit: 50,
-            sort: "asc",
-          });
-          const mapped: ScoredBook[] = books.map((b) => ({
-            book: b,
-            score: 0,
-            reasons: [],
-            matchedGenres: b.genres,
-            matchedThemes: b.themes,
-          }));
-          setCatalog(mapped);
-          setCatalogMode(query ? "filtered" : "browse");
-        }
+           const potentialMapped: ScoredBook[] = ((res as any).potential_matches ?? [])
+             .filter((r: any) => r.book)
+             .map((r: any) => ({
+               book: r.book as Book,
+               score: r.score,
+               reasons: ["POTENTIAL (mechanics not verified)", ...(r.explanation || "").split(". ").filter(Boolean)],
+               matchedGenres: r.matching_genres ?? [],
+               matchedThemes: r.matching_evidence ?? [],
+             }));
+           setCatalog([...mapped, ...potentialMapped]);
+           setCatalogMode(res.mode as RecommendationMode);
+           setCatalogNotice(
+             mapped.length > 0
+               ? `Verified · ${mapped.length} shown` + (potentialMapped.length > 0 ? ` · Potential · ${potentialMapped.length}` : "")
+               : potentialMapped.length > 0
+               ? `No verified matches. Potential · ${potentialMapped.length} shown`
+               : "No matches",
+           );
+           setCatalogError(null);
+         } else {
+           // Guest or browse: use backend catalog endpoint (backend applies unified search ranking when q provided)
+           const books = await api.listBooks({
+             q: query || undefined,
+             genre: genre !== ALL_GENRES ? genre : undefined,
+             limit: 50,
+             sort: "asc",
+           });
+           const mapped: ScoredBook[] = books.map((b) => ({
+             book: b,
+             score: 0,
+             reasons: [],
+             matchedGenres: b.genres,
+             matchedThemes: b.themes,
+            }));
+            setCatalog(mapped);
+            setCatalogMode((query ? "semantic" : "deterministic_fallback") as RecommendationMode);
+            setCatalogNotice(
+              query
+                ? `Search results · ${mapped.length} shown`
+                : `Catalog · ${mapped.length} shown`,
+            );
+            setCatalogError(null);
+          }
       } catch (err) {
         setCatalog([]);
         setCatalogMode("browse");
@@ -890,7 +913,7 @@ function ImportRoyalRoad({ token, onImported }: { token: string; onImported: () 
         className="input mt-1"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
-        placeholder="https://www.royalroad.com/fiction/107917/sky-pride"
+        placeholder="https://www.royalroad.com/fiction/12345/example-fiction"
       />
       <button type="submit" className="btn-primary mt-3" disabled={busy}>
         {busy ? "Fetching book information…" : "Import Book"}

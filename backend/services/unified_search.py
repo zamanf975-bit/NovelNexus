@@ -594,10 +594,13 @@ def search_and_rank(
 
     saved_themes = (saved_prefs.get("preferred_themes") or []) if saved_prefs else []
     seen_themes = {str(t).casefold() for t in saved_themes}
+    _GENERIC_THEMES_UNIFIED = {"family", "death", "love", "war", "power", "magic", "fantasy", "story", "life", "time", "world", "hero", "heroine", "protagonist", "character", "novel", "book"}
     preferred_themes = [
         *saved_themes,
         *[t for t in query_themes if isinstance(t, str) and t.casefold() not in seen_themes],
     ]
+    # Filter out generic themes
+    preferred_themes = [t for t in preferred_themes if _normalize(t) not in _GENERIC_THEMES_UNIFIED]
 
     # Apply CLI overrides
     if genre_filter:
@@ -680,6 +683,7 @@ def search_and_rank(
 
     # Compute scores
     ranked: list[dict] = []
+    potential_ranked: list[dict] = []
     for book in survivors:
         book_id = book.id
         doc = _build_document(book)
@@ -696,9 +700,8 @@ def search_and_rank(
             desired_elements,
         )
 
-        # If query requires mechanics, only books with VERIFIED evidence for
-        # at least one required mechanic can rank. Books with UNKNOWN or
-        # POSSIBLE-only evidence for all required mechanics are excluded.
+        # Track whether this is a potential (not verified) match
+        is_potential = False
         if required_mechanics:
             has_verified_mechanic = False
             for mechanic_tag in required_mechanics:
@@ -707,7 +710,10 @@ def search_and_rank(
                     has_verified_mechanic = True
                     break
             if not has_verified_mechanic:
-                continue
+                is_potential = True
+                # Still include as potential match if semantically relevant
+                if sem_score is None and lex_score <= 0:
+                    continue  # skip if no semantic or lexical relevance
 
         # Semantic component (supporting only)
         sim = similarity_by_id.get(book_id, 0.0)
@@ -724,6 +730,14 @@ def search_and_rank(
             components.append(LEXICAL_WEIGHT * lex_score)
         if struct_score > 0:
             components.append(STRUCTURED_WEIGHT * struct_score)
+
+        # For potential matches, use semantic/lexical as primary signals
+        if is_potential and not components:
+            # Include if there's any semantic relevance
+            if sem_score is not None:
+                components = [SEMANTIC_WEIGHT * sem_score]
+            elif lex_score > 0:
+                components = [LEXICAL_WEIGHT * lex_score]
 
         if not components:
             continue  # no evidence at all
@@ -747,9 +761,12 @@ def search_and_rank(
                 "No verified evidence for: " + ", ".join(unmet_requirements)
             )
 
+        if is_potential:
+            evidence_parts.insert(0, "POTENTIAL MATCH (mechanics not verified)")
+
         explanation = _explanation(tuple(matching_prefs), tuple(evidence_parts), ())
 
-        ranked.append({
+        result_entry = {
             "book": BookResponse.model_validate(book),
             "score": round(final_score, 2),
             "explanation": explanation,
@@ -760,14 +777,40 @@ def search_and_rank(
             ],
             "matching_evidence": evidence_parts,
             "unmet_requirements": unmet_requirements,
-        })
+            "is_potential": is_potential,
+        }
+
+        if is_potential:
+            potential_ranked.append(result_entry)
+        else:
+            ranked.append(result_entry)
 
     ranked.sort(key=lambda r: r["score"], reverse=True)
     ranked = dedupe_ranked_items(ranked)
+    potential_ranked.sort(key=lambda r: r["score"], reverse=True)
+    potential_ranked = dedupe_ranked_items(potential_ranked)
+    # Cap potential matches at limit
+    potential_ranked = potential_ranked[:limit]
+
+    # Build message based on results
+    message = None
+    if not ranked and not potential_ranked:
+        message = (
+            "No catalog books match your requirements after applying "
+            "exclusions and filters."
+        )
+    elif not ranked and potential_ranked:
+        message = (
+            "No verified matches found: the catalog currently lacks sufficient "
+            "evidence for the requested mechanics. Showing potential matches "
+            "that are semantically relevant but lack verified evidence."
+        )
+
     return {
         "recommendations": ranked[:limit],
+        "potential_matches": potential_ranked,
         "mode": "semantic" if settings.semantic_recommendations_enabled and similarity_by_id else "deterministic_fallback",
-        "message": None,
+        "message": message,
     }
 
 

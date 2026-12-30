@@ -237,6 +237,7 @@ export type RecommendationMode =
 
 export interface RecommendationSearchResponse {
   recommendations: Recommendation[];
+  potential_matches?: Recommendation[];
   mode: RecommendationMode;
   message: string | null;
   research_status: "complete" | "partial" | "degraded" | null;

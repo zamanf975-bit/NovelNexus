@@ -7,11 +7,25 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 
-# Category weights (Phase L2.1 rebalance): themes are narrower, more
-# discriminating signals than broad genres, so a perfect theme-only match
-# (0.40) outranks a generic genre-only match (0.30) instead of tying with it
-# and being buried by alphabetical/id tie-breaks. Weights still sum to 1.0.
-CATEGORY_WEIGHTS = {
+_GENERIC_THEMES = {
+    "family",
+    "death",
+    "love",
+    "war",
+    "power",
+    "magic",
+    "fantasy",
+    "story",
+    "life",
+    "time",
+    "world",
+    "hero",
+    "heroine",
+    "protagonist",
+    "character",
+    "novel",
+    "book",
+}
     "genres": 0.30,
     "preferred_themes": 0.40,
     "preferred_tones": 0.10,
@@ -451,9 +465,12 @@ def score_book(
     """
     genres = _values(preferred_genres)
     preferences = reading_preferences if isinstance(reading_preferences, Mapping) else {}
+    # Filter generic themes from preferred_themes
+    raw_themes = _values(preferences.get("preferred_themes"))
+    filtered_themes = [t for t in raw_themes if _normalize(t) not in _GENERIC_THEMES]
     categories = {
         "genres": genres,
-        "preferred_themes": _values(preferences.get("preferred_themes")),
+        "preferred_themes": filtered_themes,
         "preferred_tones": _values(preferences.get("preferred_tones")),
         "pacing": _values(preferences.get("pacing")),
         "desired_length": _values(preferences.get("desired_length")),
