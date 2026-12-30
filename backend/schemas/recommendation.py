@@ -62,7 +62,7 @@ class RecommendationResponse(BaseModel):
 
 
 class RecommendationSearchRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=1000)
+    query: str = Field(default="", max_length=1000)
     limit: int = Field(default=10, ge=1, le=50)
     genre_filter: str | None = Field(default=None)
     theme_filter: str | None = Field(default=None)
@@ -73,10 +73,7 @@ class RecommendationSearchRequest(BaseModel):
     @field_validator("query")
     @classmethod
     def validate_query(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Search query cannot be empty")
-        return value
+        return (value or "").strip()
 
 
 class RecommendationSearchResponse(BaseModel):

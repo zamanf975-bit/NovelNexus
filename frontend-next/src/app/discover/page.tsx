@@ -192,7 +192,7 @@ function DiscoverInner() {
     let cancelled = false;
     (async () => {
       try {
-        const result = await api.searchRecommendations({ query: "", limit: 4 }, token);
+        const result = await api.personalizedRecommendations(4, token);
         if (!cancelled) {
           setPersonalized(result.recommendations ?? []);
           setPersonalizedError(null);

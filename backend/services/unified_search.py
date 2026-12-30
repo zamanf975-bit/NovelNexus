@@ -92,9 +92,9 @@ MIN_SEMANTIC_SIMILARITY = 0.60
 
 # Hybrid weights. Semantic and lexical are retrieval signals; structured
 # metadata matches are evidence signals. Weights sum to 1.0.
-SEMANTIC_WEIGHT = 0.50
+SEMANTIC_WEIGHT = 0.25
 LEXICAL_WEIGHT = 0.20
-STRUCTURED_WEIGHT = 0.30
+STRUCTURED_WEIGHT = 0.55
 
 # Score boost for verified mandatory-requirement matches (gender, species,
 # ability acquisition). These are preferences, not hard constraints, so a
@@ -443,6 +443,12 @@ def search_and_rank(
     for book in candidate_books:
         if _avoided_present(book, content_to_avoid):
             continue
+        # Hard exclusion: when query requires male protagonist, exclude
+        # confirmed female-led and ensemble-protagonist books.
+        if preferred_gender and preferred_gender.casefold() == "male":
+            has_g, actual_g = _gender_evidence(book)
+            if has_g and actual_g and actual_g.casefold() in ("female", "ensemble"):
+                continue
         # Structured filters (hard constraints from UI filters)
         if genre_filter:
             genre_names = {_normalize(n) for n in _metadata_names(getattr(book, "genres", []))}

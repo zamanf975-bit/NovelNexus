@@ -220,7 +220,7 @@ export interface Recommendation {
 }
 
 export interface RecommendationSearchRequest {
-  query: string;
+  query?: string;
   limit: number;
   genre_filter?: string | null;
   theme_filter?: string | null;
